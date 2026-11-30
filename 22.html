@@ -7279,15 +7279,52 @@ function courseUpiPaymentUri(amount,courseId){
  const params=new URLSearchParams({pa:COURSE_PAYMENT_UPI_ID,pn:'Diploma Engineers',am:value,cu:'INR',tn:'Course payment - '+title});
  return 'upi://pay?'+params.toString();
 }
-function refreshCoursePaymentQR(){
+function loadLocalQrLibrary(){
+ if(window.QRCode)return Promise.resolve(window.QRCode);
+ if(window.__deQrLibraryPromise)return window.__deQrLibraryPromise;
+ window.__deQrLibraryPromise=new Promise((resolve,reject)=>{
+  const script=document.createElement('script');script.src='https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js';script.async=true;
+  script.onload=()=>window.QRCode?resolve(window.QRCode):reject(new Error('QR library did not initialize'));
+  script.onerror=()=>reject(new Error('QR library could not load'));document.head.appendChild(script);
+ });return window.__deQrLibraryPromise;
+}
+async function refreshCoursePaymentQR(){
  const img=overlay?.querySelector('.payment-qr');if(!img||!currentCourse)return;
  const upiUri=courseUpiPaymentUri(currentPaymentAmount,currentCourse);
- img.dataset.upiUri=upiUri;img.dataset.qrSource='auto-generated';
- img.alt='UPI QR for ₹'+Number(currentPaymentAmount).toFixed(2);
- img.onerror=()=>{img.onerror=null;const note=overlay.querySelector('.payment-note');if(note)note.textContent='QR could not load. Open any UPI app and pay '+COURSE_PAYMENT_UPI_ID+' amount ₹'+Number(currentPaymentAmount).toFixed(2)+'. Then enter your UTR / Transaction ID.';};
- img.src='https://api.qrserver.com/v1/create-qr-code/?size=360x360&format=png&margin=12&data='+encodeURIComponent(upiUri)+'&t='+Date.now();
- const note=overlay.querySelector('.payment-note');if(note)note.textContent='Scan this QR with any UPI app and pay the exact amount shown. UPI ID: '+COURSE_PAYMENT_UPI_ID+'. Enter your UTR / Transaction ID after payment.';
+ const renderId=(window.__deQrRenderId||0)+1;window.__deQrRenderId=renderId;
+ img.dataset.upiUri=upiUri;img.dataset.qrSource='auto-generated';img.alt='UPI QR for ₹'+Number(currentPaymentAmount).toFixed(2);
+ img.style.setProperty('display','block','important');img.style.setProperty('visibility','visible','important');img.style.setProperty('opacity','1','important');
+ img.style.setProperty('width','min(280px,80vw)','important');img.style.setProperty('height','auto','important');img.style.setProperty('min-height','180px','important');img.style.setProperty('object-fit','contain','important');
+ img.removeAttribute('src');
+ const note=overlay.querySelector('.payment-note');if(note)note.textContent='Generating UPI QR for ₹'+Number(currentPaymentAmount).toFixed(2)+'…';
+ const showHosted=()=>{
+  if(renderId!==window.__deQrRenderId)return;
+  const encoded=encodeURIComponent(upiUri);
+  const urls=[
+   'https://quickchart.io/qr?size=360&margin=2&text='+encoded,
+   'https://api.qrserver.com/v1/create-qr-code/?size=360x360&format=png&margin=12&data='+encoded
+  ];let n=0;
+  const next=()=>{
+   if(renderId!==window.__deQrRenderId)return;
+   if(n>=urls.length){img.removeAttribute('src');if(note)note.textContent='QR image could not load. Open your UPI app and pay '+COURSE_PAYMENT_UPI_ID+' exactly ₹'+Number(currentPaymentAmount).toFixed(2)+', then submit the UTR.';return;}
+   img.onerror=()=>{img.onerror=null;n++;next();};
+   img.onload=()=>{if(renderId!==window.__deQrRenderId)return;img.dataset.qrSource='hosted-generated';img.style.setProperty('display','block','important');if(note)note.textContent='Scan this QR with any UPI app and pay exactly ₹'+Number(currentPaymentAmount).toFixed(2)+'. UPI ID: '+COURSE_PAYMENT_UPI_ID+'. Enter your UTR after payment.';};
+   img.src=urls[n++];
+  };next();
+ };
+ try{
+  const QR=await loadLocalQrLibrary();if(renderId!==window.__deQrRenderId)return;
+  const holder=document.createElement('div');
+  new QR(holder,{text:upiUri,width:360,height:360,colorDark:'#111827',colorLight:'#ffffff',correctLevel:QR.CorrectLevel.M});
+  await new Promise(resolve=>setTimeout(resolve,100));if(renderId!==window.__deQrRenderId)return;
+  const canvas=holder.querySelector('canvas');const generated=holder.querySelector('img');
+  const dataUrl=(canvas&&canvas.toDataURL('image/png'))||(generated&&generated.src)||'';
+  if(!dataUrl)throw new Error('QR image was not generated');
+  img.onload=()=>{if(renderId!==window.__deQrRenderId)return;img.dataset.qrSource='local-generated';if(note)note.textContent='Scan this QR with any UPI app and pay exactly ₹'+Number(currentPaymentAmount).toFixed(2)+'. UPI ID: '+COURSE_PAYMENT_UPI_ID+'. Enter your UTR after payment.';};
+  img.onerror=()=>{img.onerror=null;showHosted();};img.src=dataUrl;
+ }catch(err){console.warn('[Diploma Engineers] Local QR generation failed; using hosted QR fallback:',err);showHosted();}
 }
+
 // Coupon entry is enabled only for courses loaded from the Firebase Admin catalog.
  // Founder-created Admin coupons are validated from the Admin Firebase public index.
  // The student's Firebase purchase/access records and UTR approval flow remain unchanged.
@@ -9570,9 +9607,46 @@ return Date.now()<(explicit||start+210*24*60*60*1000);
 function normalizeSemester(value){let s=String(value??'').trim();if(!s||/^all(\s+semesters?)?$/i.test(s))return 'All Semesters';s=s.replace(/\s+/g,' ');const numeric=s.match(/^(\d+)\s*(?:st|nd|rd|th)?(?:\s+semester)?$/i);if(numeric){const n=Number(numeric[1]),suffix=n===1?'st':n===2?'nd':n===3?'rd':'th';return `${n}${suffix} Semester`;}return s.replace(/\bsemester\b/i,'Semester').replace(/\b([1-9])(?:st|nd|rd|th)\b/i,(_m,n)=>`${n}${Number(n)===1?'st':Number(n)===2?'nd':Number(n)===3?'rd':'th'}`);}
 function itemSemester(it){let s=normalizeSemester(it?.semester);if(s==='All Semesters')s=normalizeSemester(currentCourse?.semester);return s||'All Semesters';}
 function getItems(){const raw=Array.isArray(currentCourse?.items)?currentCourse.items:(currentCourse?.items&&typeof currentCourse.items==='object'?Object.values(currentCourse.items):Array.isArray(currentCourse?.content)?currentCourse.content:(currentCourse?.content&&typeof currentCourse.content==='object'?Object.values(currentCourse.content):Array.isArray(currentCourse?.resources)?currentCourse.resources:[]));return raw.map((it,i)=>typeof it==='string'?{title:`Resource ${i+1}`,url:it}:it&&typeof it==='object'?it:{title:`Resource ${i+1}`,url:''}).sort((a,b)=>(Number(a.order)||0)-(Number(b.order)||0));}
-function itemUrl(it){const direct=String(it?.videoUrl||it?.fileUrl||it?.pdfUrl||it?.url||it?.link||it?.contentUrl||it?.downloadUrl||it?.fileLink||it?.youtubeUrl||it?.youtubeLink||it?.videoLink||it?.video||it?.source||it?.mediaUrl||it?.lectureUrl||it?.watchUrl||'').trim();if(direct)return direct;const id=String(it?.videoId||it?.youtubeId||it?.ytId||it?.id||'').trim();return id&&/^[A-Za-z0-9_-]{11}$/.test(id)?`https://www.youtube.com/watch?v=${id}`:'';}
+function itemUrl(it){
+ const candidates=[it?.videoUrl,it?.video_url,it?.youtubeUrl,it?.youtubeURL,it?.youtubeLink,it?.youtube,it?.videoLink,it?.watchUrl,it?.lectureUrl,it?.embedUrl,it?.linkUrl,it?.resourceUrl,it?.sourceUrl,it?.mediaUrl,it?.contentUrl,it?.fileUrl,it?.pdfUrl,it?.downloadUrl,it?.fileLink,it?.video,it?.url,it?.link,it?.source];
+ let direct=String(candidates.find(v=>typeof v==='string'&&v.trim())||'').trim();
+ if(direct){
+  direct=direct.replace(/^['\"]|['\"]$/g,'').trim();
+  // Some admin forms save a label plus a normal YouTube URL in the same field.
+  const embedded=direct.match(/https?:\/\/(?:www\.|m\.)?(?:youtube\.com|youtu\.be)\/[^\s<>\"']+/i);
+  if(embedded)direct=embedded[0].replace(/[),.;\]]+$/,'');
+  if(/^(?:www\.|youtube\.com\/|youtu\.be\/|m\.youtube\.com\/|music\.youtube\.com\/)/i.test(direct))direct='https://'+direct;
+  return direct;
+ }
+ const id=String(it?.videoId||it?.youtubeId||it?.ytId||it?.youtube_id||'').trim();
+ return id&&/^[A-Za-z0-9_-]{11}$/.test(id)?`https://www.youtube.com/watch?v=${id}`:'';
+}
 function isPdf(it,url=itemUrl(it)){const fields=[it?.type,it?.contentType,it?.mimeType,it?.fileType,it?.resourceType,it?.kind,it?.format,it?.extension,it?.title,it?.name,it?.fileName,it?.filename,it?.originalName].map(v=>String(v??'').toLowerCase()).join(' ');const links=[url,it?.pdfUrl,it?.fileUrl,it?.downloadUrl,it?.fileLink,it?.url,it?.link,it?.contentUrl].map(v=>String(v??'').toLowerCase()).join(' ');if(/application\/pdf|\bpdf\b|\.pdf(?:[?#\s]|$)/i.test(fields+' '+links))return true;return !!(it?.pdfUrl||it?.pdf||it?.isPdf===true||it?.mimeType==='application/pdf')&&!it?.videoUrl&&!it?.youtubeUrl;}
-function youtubeEmbed(url){try{let u;try{u=new URL(url);}catch{const raw=String(url||'').trim();if(/^[A-Za-z0-9_-]{11}$/.test(raw))return `https://www.youtube.com/embed/${raw}?rel=0&playsinline=1`;return '';}const host=u.hostname.toLowerCase().replace(/^www\./,'');let id='';if(host==='youtu.be')id=u.pathname.split('/').filter(Boolean)[0]||'';else if(['youtube.com','m.youtube.com','music.youtube.com','youtube-nocookie.com'].includes(host)){id=u.searchParams.get('v')||((u.pathname.match(/\/(?:embed|shorts|live|v)\/([^/?]+)/)||[])[1]||'');}if(id&&/^[A-Za-z0-9_-]{11}$/.test(id))return `https://www.youtube.com/embed/${id}?rel=0&playsinline=1`;return '';}catch{return '';}}
+function youtubeEmbed(url){
+ try{
+  let raw=String(url||'').trim();if(!raw)return '';
+  try{raw=decodeURIComponent(raw);}catch(e){}
+  if(/^[A-Za-z0-9_-]{11}$/.test(raw))return `https://www.youtube.com/embed/${raw}?playsinline=1&rel=0`;
+  if(/^(?:www\.|youtube\.com\/|youtu\.be\/|m\.youtube\.com\/|music\.youtube\.com\/)/i.test(raw))raw='https://'+raw;
+  // Extract a normal YouTube URL if the field contains extra label text.
+  const match=raw.match(/https?:\/\/(?:www\.|m\.)?(?:youtube\.com|youtu\.be)\/[^\s<>\"']+/i);
+  if(match)raw=match[0].replace(/[),.;\]]+$/,'');
+  const u=new URL(raw,location.href);const host=u.hostname.toLowerCase().replace(/^www\./,'');let id='';
+  if(host==='youtu.be')id=u.pathname.split('/').filter(Boolean)[0]||'';
+  else if(['youtube.com','m.youtube.com','music.youtube.com','youtube-nocookie.com'].includes(host)){
+   id=u.searchParams.get('v')||'';
+   if(!id){const m=u.pathname.match(/\/(?:embed|shorts|live|v|video)\/([^/?#]+)/i);if(m)id=m[1];}
+   if(!id&&u.searchParams.has('u')){try{const nested=new URL(u.searchParams.get('u'),u.origin);id=nested.searchParams.get('v')||((nested.pathname.match(/\/(?:embed|shorts|live)\/([^/?#]+)/)||[])[1]||'');}catch(e){}}
+  }
+  if(id&&/^[A-Za-z0-9_-]{11}$/.test(id)){
+   const params=new URLSearchParams({playsinline:'1',rel:'0',enablejsapi:'1'});
+   if(location.protocol==='https:'||location.protocol==='http:')params.set('origin',location.origin);
+   return `https://www.youtube.com/embed/${id}?${params.toString()}`;
+  }
+  return '';
+ }catch(e){console.warn('[Diploma Engineers] Could not parse video URL:',url,e);return '';}
+}
+
 function vimeoEmbed(url){try{const u=new URL(url);if(!u.hostname.includes('vimeo.com'))return '';const id=u.pathname.split('/').filter(Boolean).pop();return id&&/^\d+$/.test(id)?`https://player.vimeo.com/video/${id}`:'';}catch{return '';}}
 function drivePreview(url){try{const u=new URL(url);if(!u.hostname.includes('drive.google.com'))return '';const m=u.pathname.match(/\/file\/d\/([^/]+)/);return m?`https://drive.google.com/file/d/${m[1]}/preview`:'';}catch{return '';}}
 function semesters(){const items=getItems();const vals=items.map(itemSemester).filter(Boolean);if(!vals.length)return [normalizeSemester(currentCourse?.semester)];const unique=[...new Set(vals)];const rank=s=>{const m=s.match(/^(\d+)/);return m?Number(m[1]):s==='All Semesters'?0:99;};return unique.sort((a,b)=>rank(a)-rank(b)||a.localeCompare(b));}
@@ -9782,7 +9856,7 @@ $('deCRPlayerKicker').textContent=(pdf?'PDF / STUDY RESOURCE':'VIDEO LECTURE')+'
   else alert('Payment form is not available. Please return to Courses and try again.');
  };
  $('deCRLockIcon').onclick=openPaymentCard;
- $('deCRUnlockBtn').onclick=openPaymentCard;$('deCRCounter').textContent=`${index+1} / ${currentFolderItems.length}`;$('deCRPrevious').disabled=index===0;$('deCRNext').disabled=index===currentFolderItems.length-1;$('deCRPrevious').onclick=()=>renderLesson(currentLessonIndex-1);$('deCRNext').onclick=()=>renderLesson(currentLessonIndex+1);$('deCRList').querySelectorAll('[data-de-lesson]').forEach(btn=>btn.classList.toggle('active',Number(btn.dataset.deLesson)===index));return;}$('deCRPlayerDesc').style.display='';$('deCRPlayerKicker').style.display='';$('deCRCreditNotice')?.style.removeProperty('display');$('deCRMedia').classList.remove('decr-locked-media');document.querySelector('.decr-video-feedback')?.style.removeProperty('display');$('deCRList').style.filter='';$('deCRList').style.pointerEvents='';$('deCRList').style.userSelect='';if(!url){media.innerHTML='<div class="decr-placeholder"><div class="big">📭</div><p>This item has no valid video/PDF URL. Please ask the course administrator to add a resource URL.</p></div>';}else if(pdf){const frame=document.createElement('iframe');frame.src=drivePreview(url)||url;frame.title=title;frame.loading='eager';frame.setAttribute('allow','fullscreen');frame.style.cssText='width:100%;height:100%;min-height:66vh;border:0;background:#fff;';media.appendChild(frame);}else{const drive=drivePreview(url);const embed=youtubeEmbed(url)||vimeoEmbed(url);if(drive){media.innerHTML=`<div class="decr-placeholder"><div class="big">↗</div><p>Google Drive resource को browser में खोलें।</p><a class="decr-link" href="${esc(url)}" target="_blank" rel="noopener noreferrer">Open Google Drive ↗</a></div>`;}else if(embed){const frame=document.createElement('iframe');frame.src=embed;frame.title=title;frame.allow='accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share';frame.allowFullscreen=true;frame.referrerPolicy='strict-origin-when-cross-origin';frame.loading='eager';frame.setAttribute('playsinline','');frame.style.cssText='width:100%;height:100%;min-height:0;border:0;display:block;background:#0b1220';media.appendChild(frame);}else if(/\.(mp4|webm|ogg|m4v)(?:[?#]|$)/i.test(url)){const video=document.createElement('video');video.src=url;video.controls=true;video.playsInline=true;video.preload='metadata';media.appendChild(video);}else{media.innerHTML=`<div class="decr-placeholder"><div class="big">▶️</div><p>This video may be hosted on a site that does not allow in-page playback. Use Open Source to view it.</p><a class="decr-link" href="${esc(url)}" target="_blank" rel="noopener noreferrer">Open video / resource ↗</a></div>`;}}
+ $('deCRUnlockBtn').onclick=openPaymentCard;$('deCRCounter').textContent=`${index+1} / ${currentFolderItems.length}`;$('deCRPrevious').disabled=index===0;$('deCRNext').disabled=index===currentFolderItems.length-1;$('deCRPrevious').onclick=()=>renderLesson(currentLessonIndex-1);$('deCRNext').onclick=()=>renderLesson(currentLessonIndex+1);$('deCRList').querySelectorAll('[data-de-lesson]').forEach(btn=>btn.classList.toggle('active',Number(btn.dataset.deLesson)===index));return;}$('deCRPlayerDesc').style.display='';$('deCRPlayerKicker').style.display='';$('deCRCreditNotice')?.style.removeProperty('display');$('deCRMedia').classList.remove('decr-locked-media');document.querySelector('.decr-video-feedback')?.style.removeProperty('display');$('deCRList').style.filter='';$('deCRList').style.pointerEvents='';$('deCRList').style.userSelect='';if(!url){media.innerHTML='<div class="decr-placeholder"><div class="big">📭</div><p>This item has no valid video/PDF URL. Please ask the course administrator to add a resource URL.</p></div>';}else if(pdf){const frame=document.createElement('iframe');frame.src=drivePreview(url)||url;frame.title=title;frame.loading='eager';frame.setAttribute('allow','fullscreen');frame.style.cssText='width:100%;height:100%;min-height:66vh;border:0;background:#fff;';media.appendChild(frame);}else{const drive=drivePreview(url);const embed=youtubeEmbed(url)||vimeoEmbed(url);if(drive){media.innerHTML=`<div class="decr-placeholder"><div class="big">↗</div><p>Google Drive resource को browser में खोलें।</p><a class="decr-link" href="${esc(url)}" target="_blank" rel="noopener noreferrer">Open Google Drive ↗</a></div>`;}else if(embed){const frame=document.createElement('iframe');frame.src=embed;frame.title=title;frame.allow='accelerometer;autoplay;clipboard-write;encrypted-media;gyroscope;picture-in-picture;web-share;fullscreen';frame.allowFullscreen=true;frame.referrerPolicy='strict-origin-when-cross-origin';frame.loading='eager';frame.setAttribute('playsinline','');frame.setAttribute('allowfullscreen','');media.appendChild(frame);const source=document.createElement('a');source.href=url;source.target='_blank';source.rel='noopener noreferrer';source.textContent='If the video does not play here, open it on YouTube ↗';source.style.cssText='display:block;text-align:center;padding:10px;color:#2563eb;font-weight:700;text-decoration:none';media.appendChild(source);}else if(/\.(mp4|webm|ogg|m4v)(?:[?#]|$)/i.test(url)){const video=document.createElement('video');video.src=url;video.controls=true;video.playsInline=true;video.preload='metadata';media.appendChild(video);}else{media.innerHTML=`<div class="decr-placeholder"><div class="big">▶️</div><p>This video may be hosted on a site that does not allow in-page playback. Use Open Source to view it.</p><a class="decr-link" href="${esc(url)}" target="_blank" rel="noopener noreferrer">Open video / resource ↗</a></div>`;}}
 $('deCRActions').innerHTML='';
 $('deCRCounter').textContent=`${index+1} / ${currentFolderItems.length}`;$('deCRPrevious').disabled=index===0;$('deCRNext').disabled=index===currentFolderItems.length-1;$('deCRPrevious').onclick=()=>renderLesson(currentLessonIndex-1);$('deCRNext').onclick=()=>renderLesson(currentLessonIndex+1);$('deCRList').querySelectorAll('[data-de-lesson]').forEach(btn=>btn.classList.toggle('active',Number(btn.dataset.deLesson)===index));const active=$('deCRList').querySelector('.decr-item.active');active?.scrollIntoView({block:'nearest',behavior:'smooth'});updateLikeUI();$('deCRRatingSummary').textContent='Rate this video or resource';}
 async function loadIntegratedCourse(courseId){const token=++loadingToken;currentCourseId=String(courseId||'');currentCourse=null;currentSubject='';currentFolder='';currentResourceType='';openShell();msg('Loading Course Content…');if(!currentCourseId){msg('Course ID is missing. Return to Courses and open the course again.','error');return;}try{ensureStudentFirebase();const readPromise=get(ref(catalogDb,`courseCatalog/${currentCourseId}`));const courseSnap=await Promise.race([readPromise,new Promise((_,reject)=>setTimeout(()=>reject(new Error('Firebase response timeout. Please check internet and courseCatalog read rules.')),12000))]);if(token!==loadingToken)return;if(!courseSnap.exists()){

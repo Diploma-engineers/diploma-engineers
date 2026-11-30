@@ -2338,15 +2338,14 @@ body { overflow-x:hidden; }
   <div class="promo-card">
     <h2 style="margin:0 0 15px;font-size:17px" id="promoFormHeading">Create Promotion</h2>
     <div class="promo-grid">
-      <div class="promo-field"><label for="promoName">Promotion Name / Title *</label><input id="promoName" type="text" maxlength="100" placeholder="Example: Civil Engineering Special Offer"></div>
-      <div class="promo-field"><label for="promoEvent">Event Name (optional)</label><input id="promoEvent" type="text" maxlength="100" placeholder="Example: New Year Offer / Live Event"></div>
-      <div class="promo-field full"><label for="promoImage">Banner Image Upload *</label><input id="promoImage" type="file" accept="image/*"><small style="color:#64748b;font-size:11px">JPG, PNG or WebP. Image will be uploaded to Firebase Storage.</small><img id="promoImagePreview" class="promo-preview" alt="Promotion banner preview"></div>
-      <div class="promo-field"><label for="promoPriceType">Price Type *</label><select id="promoPriceType"><option value="free">Free</option><option value="money">Money / Paid</option></select></div>
-      <div class="promo-field" id="promoPriceWrap"><label for="promoPrice">Price (₹) *</label><input id="promoPrice" type="number" min="0" step="1" placeholder="99"></div>
-      <div class="promo-field"><label for="promoButtonType">Button Type *</label><select id="promoButtonType"><option value="buy">Buy Now</option><option value="explore">Explore Now</option></select></div>
-      <div class="promo-field"><label for="promoLink">Buy / Explore Link *</label><input id="promoLink" type="url" placeholder="https://..."></div>
-      <div class="promo-field"><label for="promoCourse">Select Course (optional)</label><select id="promoCourse"><option value="">No course selected</option></select></div>
-      <div class="promo-field"><label for="promoValidUntil">Valid Until (Date & Time) *</label><input id="promoValidUntil" type="datetime-local"></div>
+      <div class="promo-field"><label for="promoTitle">Promotion Title</label><input id="promoTitle" type="text" maxlength="100" placeholder="Example: Maths Special / VG Pass"></div>
+      <div class="promo-field"><label for="promoCourse">Select Course (optional)</label><select id="promoCourse"><option value="">No course selected</option></select><small style="color:#64748b;font-size:11px">Course select karte hi Course Catalog ki original thumbnail automatically use hogi; alag image upload karne ki zaroorat nahi.</small></div>
+      <div class="promo-field full" id="promoCustomImageWrap"><label for="promoImage">Promotion Image (optional when course selected)</label><input id="promoImage" type="file" accept="image/*"><small id="promoImageHelp" style="color:#64748b;font-size:11px">Uploaded image popup mein original aspect ratio ke saath dikhegi. Agar image upload nahi ki aur course selected hai, to course thumbnail use hogi.</small><img id="promoImagePreview" class="promo-preview" alt="Promotion banner preview"></div>
+      <div class="promo-field"><label for="promoPriceType">Price Type</label><select id="promoPriceType"><option value="free">Free</option><option value="money">Money / Paid</option></select></div>
+      <div class="promo-field" id="promoPriceWrap"><label for="promoPrice">Price (₹)</label><input id="promoPrice" type="number" min="0" step="1" placeholder="99"></div>
+      <div class="promo-field"><label for="promoButtonType">Button Action</label><select id="promoButtonType"><option value="explore">Explore Now</option><option value="buy">Buy Now</option></select><small style="color:#64748b;font-size:11px">Course select hone par Explore = course open, Buy = us course ka payment card open.</small></div>
+      <div class="promo-field"><label for="promoLink">External Link (optional)</label><input id="promoLink" type="url" placeholder="https://..."><small style="color:#64748b;font-size:11px">Course select hone par Button Action ke hisaab se app direct course open / payment card open karega. External link tab use hoga jab course select nahi hai.</small></div>
+      <div class="promo-field"><label for="promoValidUntil">Offer Valid Until (optional)</label><input id="promoValidUntil" type="datetime-local"></div>
       <div class="promo-field full"><label class="promo-toggle"><input id="promoActive" type="checkbox" checked> Publish / Active — show this promotion in the App</label></div>
     </div>
     <div class="promo-actions"><button type="button" class="promo-btn promo-save" id="promoSaveBtn"><i class="fa-solid fa-cloud-arrow-up"></i> Save Promotion</button><button type="button" class="promo-btn promo-clear" id="promoClearBtn">New / Clear Form</button></div>
@@ -7279,7 +7278,7 @@ iqEl("iqContent")?.addEventListener("input",()=>{
    RTDB: /promotions/{promotionId}
    Storage: /promotions/{uid}/{timestamp}_{filename}
 ===================================================== */
-let promoEditingId=null,promoSelectedImage=null,promoCurrentImageUrl="",promoCurrentStoragePath="";
+let promoEditingId=null,promoSelectedImage=null,promoCurrentImageUrl="",promoCurrentStoragePath="",promoCourseImageUrl="";
 const promoEl=id=>document.getElementById(id);
 function promoStatus(message,isError=false){const el=promoEl("promoStatus");if(el){el.textContent=message;el.style.color=isError?"#b91c1c":"#2563eb";}}
 function promoIsFounder(){return !!auth.currentUser&&auth.currentUser.uid===MASTER_ADMIN_UID;}
@@ -7290,13 +7289,30 @@ async function promoLoadCourses(){
  const previous=select.value;select.innerHTML='<option value="">No course selected</option>';
  try{
   const snap=await get(ref(db,"courseCatalog"));const data=snap.val()||{};
-  Object.entries(data).forEach(([id,c])=>{if(!c||typeof c!=="object")return;const name=String(c.title||c.courseName||c.name||c.batchName||"").trim();if(!name)return;const op=document.createElement("option");op.value=id;op.textContent=name;op.dataset.title=name;select.appendChild(op);});
+  Object.entries(data).forEach(([id,c])=>{if(!c||typeof c!=="object"||c.deleted===true)return;const name=String(c.title||c.courseName||c.name||c.batchName||"").trim();if(!name)return;const op=document.createElement("option");op.value=id;op.textContent=name;op.dataset.title=name;op.dataset.thumbnail=String(c.thumbnail||c.bannerUrl||c.thumb||c.image||c.imageUrl||c.coverImage||c.cover||"");op.dataset.status=String(c.status||"");select.appendChild(op);});
   if(previous)select.value=previous;
+  promoCourseChanged();
  }catch(e){console.warn("Promotion course list could not load:",e?.message||e);promoStatus("Course list load नहीं हुई। आप promotion बिना course के भी save कर सकते हैं।",true);}
 }
+function promoCourseChanged(event){
+ const select=promoEl("promoCourse"),op=select?.selectedOptions?.[0],hasCourse=!!select?.value,previousCourseImage=promoCourseImageUrl;
+ promoCourseImageUrl=op?.dataset?.thumbnail||"";
+ // Custom uploaded artwork takes priority over a course thumbnail.
+ if(!promoSelectedImage&&!promoCurrentStoragePath){
+  if(hasCourse)promoCurrentImageUrl=promoCourseImageUrl;
+  else if(previousCourseImage&&promoCurrentImageUrl===previousCourseImage)promoCurrentImageUrl="";
+ }
+ const preview=promoEl("promoImagePreview");
+ if(preview){
+  const imageToShow=promoSelectedImage?preview.src:(promoCurrentImageUrl||promoCourseImageUrl);
+  if(imageToShow){preview.src=imageToShow;preview.style.display="block";}
+  else{preview.removeAttribute("src");preview.style.display="none";}
+ }
+ if(hasCourse&&!promoCourseImageUrl&&!promoSelectedImage&&!promoCurrentImageUrl)promoStatus("Selected course thumbnail nahi mili. Promotion image upload karein.",true);
+}
 function promoReset(){
- promoEditingId=null;promoSelectedImage=null;promoCurrentImageUrl="";promoCurrentStoragePath="";
- ["promoName","promoEvent","promoPrice","promoLink","promoValidUntil"].forEach(id=>{if(promoEl(id))promoEl(id).value="";});
+ promoEditingId=null;promoSelectedImage=null;promoCurrentImageUrl="";promoCurrentStoragePath="";promoCourseImageUrl="";
+ ["promoTitle","promoPrice","promoLink","promoValidUntil"].forEach(id=>{if(promoEl(id))promoEl(id).value="";});
  if(promoEl("promoPriceType"))promoEl("promoPriceType").value="free";
  if(promoEl("promoButtonType"))promoEl("promoButtonType").value="buy";
  if(promoEl("promoCourse"))promoEl("promoCourse").value="";
@@ -7309,17 +7325,17 @@ function promoReset(){
 }
 async function promoSave(){
  if(!promoIsFounder()){showFounderPermissionWarning();return;}
- const title=promoEl("promoName")?.value.trim()||"",eventName=promoEl("promoEvent")?.value.trim()||"",priceType=promoEl("promoPriceType")?.value||"free",price=Number(promoEl("promoPrice")?.value||0),buttonType=promoEl("promoButtonType")?.value||"buy",link=promoEl("promoLink")?.value.trim()||"",validUntilValue=promoEl("promoValidUntil")?.value||"",courseSelect=promoEl("promoCourse"),courseId=courseSelect?.value||"",courseTitle=courseId?(courseSelect.selectedOptions[0]?.dataset.title||courseSelect.selectedOptions[0]?.textContent||""):"",active=!!promoEl("promoActive")?.checked;
+ const title=promoEl("promoTitle")?.value.trim()||"",eventName=title,priceType=promoEl("promoPriceType")?.value||"free",price=Number(promoEl("promoPrice")?.value||0),buttonType=promoEl("promoButtonType")?.value||"explore",link=promoEl("promoLink")?.value.trim()||"",validUntilValue=promoEl("promoValidUntil")?.value||"",courseSelect=promoEl("promoCourse"),courseId=courseSelect?.value||"",courseOption=courseId?courseSelect.selectedOptions[0]:null,courseTitle=courseId?(courseOption?.dataset.title||courseOption?.textContent||""):"",courseThumbnail=courseOption?.dataset.thumbnail||"",promotionTitle=title||courseTitle||"Special Offer",active=!!promoEl("promoActive")?.checked;
  const validUntil=validUntilValue?new Date(validUntilValue).getTime():0;
- if(!title){promoStatus("Promotion Name / Title भरें।",true);return;}
  if(priceType==="money"&&(!Number.isFinite(price)||price<=0)){promoStatus("Paid promotion के लिए सही Price भरें।",true);return;}
- try{const u=new URL(link);if(u.protocol!=="https:")throw new Error();}catch(_){promoStatus("Valid HTTPS Buy / Explore Link डालें।",true);return;}
- if(!validUntil||!Number.isFinite(validUntil)){promoStatus("Valid Until Date & Time चुनें।",true);return;}
- if(validUntil<=Date.now()){promoStatus("Valid Until future date/time होना चाहिए।",true);return;}
- if(!promoSelectedImage&&!promoCurrentImageUrl){promoStatus("Promotion banner image upload करें।",true);return;}
+ if(link){try{const u=new URL(link);if(u.protocol!=="https:")throw new Error();}catch(_){promoStatus("Valid HTTPS Buy / Explore Link डालें।",true);return;}}
+ if(!courseId&&!link){promoStatus("Course select करें या Buy / Explore Link डालें।",true);return;}
+ if(validUntilValue&&(!validUntil||!Number.isFinite(validUntil)||validUntil<=Date.now())){promoStatus("Offer Valid Until future date/time होना चाहिए।",true);return;}
+ if(courseId&&!courseThumbnail&&!promoSelectedImage&&!promoCurrentImageUrl){promoStatus("Selected course ki thumbnail Course Catalog mein nahi mili. Promotion image upload karein.",true);return;}
+  if(!promoSelectedImage&&!promoCurrentImageUrl&&!courseThumbnail){promoStatus("Promotion image upload करें या thumbnail वाला course select करें।",true);return;}
  const btn=promoEl("promoSaveBtn");if(btn){btn.disabled=true;btn.textContent="Saving...";}
  try{
-  let imageUrl=promoCurrentImageUrl,storagePath=promoCurrentStoragePath;
+  let imageUrl=promoSelectedImage?"":(promoCurrentImageUrl||courseThumbnail),storagePath=promoSelectedImage?"":promoCurrentStoragePath;
   if(promoSelectedImage){
    const safe=promoSelectedImage.name.replace(/[^a-zA-Z0-9._-]/g,"_");
    storagePath=`promotions/${auth.currentUser.uid}/${Date.now()}_${safe}`;
@@ -7329,7 +7345,7 @@ async function promoSave(){
   }
   const now=Date.now(),promotionId=promoEditingId||push(ref(db,"promotions")).key,oldSnap=promoEditingId?await get(ref(db,"promotions/"+promoEditingId)):null,oldRecord=oldSnap?.val();
   if(promoEditingId&&!oldRecord)throw new Error("Promotion record not found.");
-  const record={id:promotionId,title,eventName,imageUrl,storagePath,priceType,price:priceType==="money"?price:0,priceLabel:priceType==="free"?"Free":"₹"+price,buttonType,buttonLabel:buttonType==="buy"?"Buy Now":"Explore Now",link,courseId,courseTitle,validUntil,validUntilISO:new Date(validUntil).toISOString(),active,status:active?"published":"inactive",createdBy:oldRecord?.createdBy||auth.currentUser.uid,updatedBy:auth.currentUser.uid,createdAt:oldRecord?.createdAt||now,updatedAt:now};
+  const record={id:promotionId,title:promotionTitle,eventName,imageUrl,storagePath,priceType,price:priceType==="money"?price:0,priceLabel:priceType==="free"?"Free":"₹"+price,buttonType,buttonLabel:buttonType==="buy"?"Buy Now":"Explore Now",actionTarget:courseId?(buttonType==="buy"?"course_payment":"course_explore"):"external_link",link,courseId,courseTitle,validUntil:validUntil||0,validUntilISO:validUntil?new Date(validUntil).toISOString():"",active,status:active?"published":"inactive",createdBy:oldRecord?.createdBy||auth.currentUser.uid,updatedBy:auth.currentUser.uid,createdAt:oldRecord?.createdAt||now,updatedAt:now};
   // One active promotion globally: commit all status changes atomically at /promotions.
   const result=await runTransaction(ref(db,"promotions"),current=>{
    const all=current&&typeof current==="object"?{...current}:{};
@@ -7345,13 +7361,13 @@ async function promoSave(){
 async function promoEdit(id){
  if(!promoIsFounder()){showFounderPermissionWarning();return;}
  try{const d=(await get(ref(db,"promotions/"+id))).val();if(!d)return;promoEditingId=id;promoSelectedImage=null;promoCurrentImageUrl=d.imageUrl||d.bannerUrl||"";promoCurrentStoragePath=d.storagePath||"";
- promoEl("promoName").value=d.title||d.name||"";promoEl("promoEvent").value=d.eventName||"";
+ promoEl("promoTitle").value=d.title||d.eventName||"";
  promoEl("promoPriceType").value=d.priceType||"free";promoEl("promoPrice").value=d.price||"";
  promoEl("promoButtonType").value=d.buttonType||"buy";promoEl("promoLink").value=d.link||d.url||"";
  promoEl("promoValidUntil").value=d.validUntil?new Date(Number(d.validUntil)).toISOString().slice(0,16):"";
  promoEl("promoActive").checked=d.active!==false&&d.status!=="inactive";
- await promoLoadCourses();if(d.courseId)promoEl("promoCourse").value=d.courseId;
- const img=promoEl("promoImagePreview");if(img&&promoCurrentImageUrl){img.src=promoCurrentImageUrl;img.style.display="block";}
+ await promoLoadCourses();if(d.courseId)promoEl("promoCourse").value=d.courseId;promoCourseChanged();if(!d.courseId){promoCurrentImageUrl=d.imageUrl||d.bannerUrl||"";const oldImg=promoEl("promoImagePreview");if(oldImg&&promoCurrentImageUrl){oldImg.src=promoCurrentImageUrl;oldImg.style.display="block";}}
+ const img=promoEl("promoImagePreview");if(img&&(promoCurrentImageUrl||promoCourseImageUrl)){img.src=promoCurrentImageUrl||promoCourseImageUrl;img.style.display="block";}
  promoEl("promoFormHeading").textContent="Edit Promotion";promoEl("promoSaveBtn").innerHTML='<i class="fa-solid fa-floppy-disk"></i> Update Promotion';promoUpdatePriceField();promoStatus("Promotion loaded. Update the fields and save.");window.scrollTo({top:0,behavior:"smooth"});
  }catch(e){promoStatus("Could not load promotion: "+(e.message||e),true);}
 }
@@ -7366,13 +7382,14 @@ async function promoLoadSaved(){
  box.innerHTML="Loading promotions...";
  try{const snap=await get(ref(db,"promotions")),rows=Object.entries(snap.val()||{}).filter(([,v])=>v&&typeof v==="object").sort((a,b)=>Number(b[1].updatedAt||b[1].createdAt||0)-Number(a[1].updatedAt||a[1].createdAt||0));
  if(!rows.length){box.innerHTML='<div style="padding:22px;text-align:center;color:#64748b">No promotions created yet.</div>';return;}
- box.innerHTML=rows.map(([id,d])=>{const expired=Number(d.validUntil||0)<=Date.now(),isActive=d.active!==false&&d.status!=="inactive"&&!expired;return `<article class="promo-row"><img src="${escapeHTML(d.imageUrl||d.bannerUrl||"")}" alt=""><div><h3>${escapeHTML(d.title||"Untitled Promotion")}</h3><p>${escapeHTML(d.eventName||"No event")} · ${escapeHTML(d.priceLabel||(d.priceType==="free"?"Free":"₹"+(d.price||0)))} · ${escapeHTML(d.buttonLabel||"Explore Now")}<br>${d.courseTitle?"Course: "+escapeHTML(d.courseTitle)+" · ":""}Valid until: ${d.validUntil?new Date(Number(d.validUntil)).toLocaleString("en-IN"):"—"}<br>Status: ${isActive?"Active / Published":(expired?"Expired":"Inactive")}</p></div><div class="promo-row-actions"><button class="promo-edit" type="button" data-promo-edit="${escapeHTML(id)}">Edit</button><button class="promo-delete" type="button" data-promo-delete="${escapeHTML(id)}">Delete</button></div></article>`;}).join("");
+ box.innerHTML=rows.map(([id,d])=>{const expiry=Number(d.validUntil||0),expired=!!expiry&&expiry<=Date.now(),isActive=d.active!==false&&d.status!=="inactive"&&!expired;return `<article class="promo-row"><img src="${escapeHTML(d.imageUrl||d.bannerUrl||"")}" alt=""><div><h3>${escapeHTML(d.title||"Untitled Promotion")}</h3><p>${escapeHTML(d.eventName||"No event")} · ${escapeHTML(d.priceLabel||(d.priceType==="free"?"Free":"₹"+(d.price||0)))} · ${escapeHTML(d.buttonLabel||"Explore Now")}<br>${d.courseTitle?"Course: "+escapeHTML(d.courseTitle)+" · ":""}Valid until: ${d.validUntil?new Date(Number(d.validUntil)).toLocaleString("en-IN"):"—"}<br>Status: ${isActive?"Active / Published":(expired?"Expired":"Inactive")}</p></div><div class="promo-row-actions"><button class="promo-edit" type="button" data-promo-edit="${escapeHTML(id)}">Edit</button><button class="promo-delete" type="button" data-promo-delete="${escapeHTML(id)}">Delete</button></div></article>`;}).join("");
  box.querySelectorAll("[data-promo-edit]").forEach(b=>b.addEventListener("click",()=>promoEdit(b.dataset.promoEdit)));
  box.querySelectorAll("[data-promo-delete]").forEach(b=>b.addEventListener("click",()=>promoDelete(b.dataset.promoDelete)));
  }catch(e){console.error("Promotion list load failed:",e);box.innerHTML='<div style="color:#b91c1c;padding:14px">Unable to load promotions. Check Firebase Rules for /promotions.</div>';}
 }
 promoEl("promoPriceType")?.addEventListener("change",promoUpdatePriceField);
 promoEl("promoImage")?.addEventListener("change",promoImageChanged);
+promoEl("promoCourse")?.addEventListener("change",e=>{promoCourseChanged(e);if(e.isTrusted&&!promoEditingId&&promoEl("promoButtonType"))promoEl("promoButtonType").value="explore";});
 promoEl("promoSaveBtn")?.addEventListener("click",promoSave);
 promoEl("promoClearBtn")?.addEventListener("click",promoReset);
 promoUpdatePriceField();

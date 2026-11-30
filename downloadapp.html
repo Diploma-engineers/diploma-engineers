@@ -1171,6 +1171,154 @@ body{
     .phone-search-box,.phone-cta-btn{font-size:9px;}
 }
 </style>
+<style>
+
+/* ===== FINAL RESPONSIVE LAYOUT REPAIR =====
+   Isolate the public feedback block and prevent its contents or the
+   fetched navigation from widening the document on small screens. */
+html, body {
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    overflow-x: clip;
+}
+*, *::before, *::after { box-sizing: border-box; }
+
+body { position: relative; }
+#header, #footer, .component-slot {
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+}
+#header { overflow: visible; }
+#header .navbar,
+#header .navbar-glass,
+#header .navbar-glass > .container,
+#header .navbar-glass .container {
+    max-width: 100% !important;
+}
+#header .navbar-glass .container {
+    width: 100% !important;
+    min-width: 0 !important;
+}
+#header .navbar-brand {
+    min-width: 0;
+    max-width: calc(100% - 64px);
+    overflow-wrap: anywhere;
+}
+#header img { max-width: 100%; height: auto; }
+#header .navbar-toggler { flex: 0 0 auto; }
+#header .navbar-collapse { min-width: 0; }
+#header .navbar-nav { min-width: 0; }
+
+.hero, .premium-hero, .features, .app-download-section, .cta {
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+}
+.hero-content, .premium-hero-content, .download-shell,
+.feature, .feature-content, .feature-image {
+    min-width: 0;
+    max-width: 100%;
+}
+.feature { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+.feature-image img { max-width: 100%; }
+.download-shell { grid-template-columns: minmax(0, 1.25fr) minmax(0, .75fr); }
+.download-copy, .download-visual { min-width: 0; }
+
+/* Feedback has its own layout scope; long comments/names cannot stretch page. */
+.public-feedback-section {
+    width: calc(100% - 36px);
+    max-width: 1120px;
+    min-width: 0;
+    margin-left: auto;
+    margin-right: auto;
+    overflow: hidden;
+}
+.public-feedback-head,
+.feedback-slider-wrap,
+.feedback-slider,
+.feedback-card,
+.feedback-card-person,
+.feedback-person-name,
+.feedback-person-meta {
+    min-width: 0;
+    max-width: 100%;
+}
+.feedback-slider-wrap { width: 100%; }
+.feedback-slider {
+    width: 0;
+    flex: 1 1 0%;
+    overscroll-behavior-x: contain;
+}
+.feedback-card { overflow-wrap: anywhere; }
+.feedback-card-comment { overflow-wrap: anywhere; word-break: break-word; }
+.feedback-arrow { flex-shrink: 0; }
+
+@media (max-width: 850px) {
+    .feature, .feature:nth-child(even) {
+        width: 100%;
+        max-width: 100%;
+        grid-template-columns: minmax(0, 1fr);
+    }
+    .download-shell {
+        width: 100%;
+        grid-template-columns: minmax(0, 1fr);
+    }
+    .download-copy h2 { overflow-wrap: anywhere; }
+}
+@media (max-width: 600px) {
+    html, body { width: 100%; min-width: 0; }
+    #header .navbar-glass .container {
+        padding-left: 12px !important;
+        padding-right: 12px !important;
+    }
+    #header .navbar-brand {
+        font-size: clamp(14px, 4vw, 19px);
+        white-space: normal;
+    }
+    .premium-hero { padding-left: 14px; padding-right: 14px; }
+    .premium-hero h1 {
+        font-size: clamp(30px, 9vw, 39px);
+        overflow-wrap: break-word;
+    }
+    .hero p { max-width: 100%; }
+    .public-feedback-section {
+        width: calc(100% - 24px);
+        margin: 10px 12px 42px;
+        padding-left: 10px;
+        padding-right: 10px;
+    }
+    .feedback-slider-wrap { gap: 5px; }
+    .feedback-card { flex-basis: 100%; }
+    .download-shell { padding-left: 16px; padding-right: 16px; }
+    .download-highlights { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .download-highlights div { min-width: 0; }
+    .phone-frame { max-width: calc(100vw - 90px); }
+    .visual-orbit { max-width: 85vw; max-height: 85vw; }
+    .floating-tag { max-width: 42%; overflow-wrap: anywhere; }
+}
+@media (max-width: 360px) {
+    .feedback-arrow { width: 26px; height: 26px; flex-basis: 26px; }
+    .download-highlights { gap: 6px; }
+    .download-highlights small { font-size: 8px; }
+}
+
+</style>
+
+<style id="feedback-desktop-fullwidth-override">
+/* Desktop: let the ratings and reviews panel use the full available viewport width. */
+@media (min-width: 681px) {
+  .public-feedback-section {
+    width: 100vw !important;
+    max-width: 100vw !important;
+    margin-left: calc(50% - 50vw) !important;
+    margin-right: calc(50% - 50vw) !important;
+    box-sizing: border-box !important;
+  }
+}
+</style>
+
 </head>
 
 <body>
@@ -1234,27 +1382,42 @@ body{
     </div>
 </section>
 
-<!-- PUBLIC STUDENT FEEDBACK SLIDER -->
-<section class="public-feedback-section" aria-label="Student feedback">
+<!-- PUBLIC STUDENT RATINGS & REVIEWS -->
+<section class="public-feedback-section" aria-label="Student ratings and reviews">
   <div class="public-feedback-head">
-    <span class="feedback-kicker">REAL STUDENT VOICES</span>
-    <h2>What Students <span>Say About Us</span></h2>
-    <p>Explore feedback from the Diploma Engineers student community before downloading the app.</p>
+    <div><span class="feedback-kicker">STUDENT COMMUNITY</span><h2>Ratings <span>&amp; Reviews</span></h2>
+    <p>Real feedback shared by students using Diploma Engineers.</p></div>
+    <div class="feedback-head-mark" aria-hidden="true"><i class="fa-solid fa-arrow-right"></i></div>
   </div>
-  <div class="feedback-slider-wrap">
-    <button class="feedback-arrow" id="feedbackPrev" type="button" aria-label="Previous feedback"><i class="fa-solid fa-chevron-left"></i></button>
-    <div class="feedback-slider" id="publicFeedbackSlider" tabindex="0" aria-live="polite">
-      <div class="feedback-loading"><span class="feedback-spinner"></span><b>Loading student feedback...</b></div>
+  <div class="feedback-overview" aria-live="polite">
+    <div class="feedback-score-block">
+      <div class="feedback-average" id="feedbackAverage">--</div>
+      <div class="feedback-average-stars" id="feedbackAverageStars" aria-label="Average rating">☆☆☆☆☆</div>
+      <div class="feedback-total" id="feedbackTotal">Loading ratings...</div>
     </div>
-    <button class="feedback-arrow" id="feedbackNext" type="button" aria-label="Next feedback"><i class="fa-solid fa-chevron-right"></i></button>
+    <div class="feedback-breakdown" id="feedbackBreakdown" aria-label="Rating distribution">
+      <div class="feedback-rating-row"><b>5</b><span class="feedback-track"><i style="width:0%"></i></span></div>
+      <div class="feedback-rating-row"><b>4</b><span class="feedback-track"><i style="width:0%"></i></span></div>
+      <div class="feedback-rating-row"><b>3</b><span class="feedback-track"><i style="width:0%"></i></span></div>
+      <div class="feedback-rating-row"><b>2</b><span class="feedback-track"><i style="width:0%"></i></span></div>
+      <div class="feedback-rating-row"><b>1</b><span class="feedback-track"><i style="width:0%"></i></span></div>
+    </div>
   </div>
-  <div class="feedback-slider-footer"><span id="feedbackCount">Student Feedback</span><div class="feedback-dots" id="feedbackDots"></div></div>
+  <div class="feedback-reviews-heading"><div><h3>Student reviews</h3><p>What learners are saying</p></div><div class="feedback-controls"><button class="feedback-arrow" id="feedbackPrev" type="button" aria-label="Previous review"><i class="fa-solid fa-arrow-left"></i></button><button class="feedback-arrow" id="feedbackNext" type="button" aria-label="Next review"><i class="fa-solid fa-arrow-right"></i></button></div></div>
+  <div class="feedback-slider" id="publicFeedbackSlider" tabindex="0" aria-live="polite">
+    <div class="feedback-loading"><span class="feedback-spinner"></span><b>Loading student reviews...</b></div>
+  </div>
+  <div class="feedback-slider-footer"><span id="feedbackCount">Student Reviews</span><div class="feedback-dots" id="feedbackDots"></div></div>
 </section>
 <style>
-.public-feedback-section{max-width:1120px;margin:18px auto 60px;padding:28px 18px 24px;border:1px solid #ffe0c8;border-radius:24px;background:linear-gradient(145deg,#fffaf5,#fff 65%);box-shadow:0 14px 40px rgba(35,65,100,.08);color:#172b4d}
-.public-feedback-head{text-align:center;margin:0 auto 22px;max-width:680px}.feedback-kicker{font-size:11px;letter-spacing:2px;font-weight:800;color:#ef6b16}.public-feedback-head h2{font-size:clamp(23px,4vw,34px);font-weight:850;margin:7px 0 8px}.public-feedback-head h2 span{color:#f26b18}.public-feedback-head p{font-size:14px;color:#68758a;margin:0;line-height:1.6}
-.feedback-slider-wrap{display:flex;align-items:center;gap:10px}.feedback-slider{display:flex;gap:14px;overflow-x:auto;scroll-snap-type:x mandatory;scroll-behavior:smooth;padding:5px 3px 15px;flex:1;scrollbar-width:none}.feedback-slider::-webkit-scrollbar{display:none}.feedback-card{flex:0 0 min(350px,86%);scroll-snap-align:center;background:#fff;border:1px solid #e9edf4;border-radius:18px;padding:21px;box-shadow:0 7px 22px rgba(24,48,80,.07);min-height:185px;display:flex;flex-direction:column}.feedback-card-stars{color:#f5a623;letter-spacing:2px;font-size:17px}.feedback-card-comment{font-size:14px;line-height:1.65;color:#35445b;margin:12px 0 17px;overflow-wrap:anywhere;white-space:pre-wrap}.feedback-card-person{display:flex;align-items:center;gap:10px;margin-top:auto}.feedback-avatar{width:39px;height:39px;border-radius:50%;background:#fff0e3;color:#d85a08;display:grid;place-items:center;font-weight:850;flex-shrink:0}.feedback-person-name{font-size:13px;font-weight:800;color:#172b4d}.feedback-person-meta{font-size:11px;color:#7a8799;margin-top:3px}.feedback-arrow{width:38px;height:38px;flex:0 0 38px;border:0;border-radius:50%;background:#fff0e3;color:#df610e;cursor:pointer;box-shadow:0 2px 8px #e8d8ca}.feedback-arrow:hover{background:#f26b18;color:#fff}.feedback-slider-footer{display:flex;align-items:center;justify-content:center;gap:14px;color:#7b8797;font-size:12px}.feedback-dots{display:flex;gap:5px}.feedback-dot{height:7px;width:7px;border:0;border-radius:9px;background:#e1d8d0;padding:0}.feedback-dot.active{width:20px;background:#f26b18}.feedback-loading,.feedback-empty{min-height:145px;width:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;color:#68758a;font-size:13px;text-align:center}.feedback-spinner{width:28px;height:28px;border:3px solid #ffe0c8;border-top-color:#f26b18;border-radius:50%;animation:feedbackSpin .8s linear infinite}@keyframes feedbackSpin{to{transform:rotate(360deg)}}
-@media(max-width:600px){.public-feedback-section{margin:10px 12px 42px;padding:23px 10px 18px;border-radius:19px}.feedback-slider-wrap{gap:5px}.feedback-arrow{width:30px;height:30px;flex-basis:30px;font-size:11px}.feedback-card{padding:17px;min-height:180px;flex-basis:88%}.public-feedback-head p{font-size:13px}}
+.public-feedback-section{--fb-ink:#172b4d;--fb-muted:#718096;--fb-blue:#2463c7;--fb-soft:#eaf2ff;max-width:1120px;width:calc(100% - 32px);min-width:0;margin:24px auto 60px;padding:clamp(20px,3vw,34px);border:1px solid #e4ebf5;border-radius:26px;background:linear-gradient(145deg,#f8fbff,#fff 68%);box-shadow:0 16px 45px rgba(26,55,95,.09);color:var(--fb-ink);overflow:hidden;box-sizing:border-box}
+.public-feedback-section *{box-sizing:border-box;min-width:0}.public-feedback-head{display:flex;align-items:center;justify-content:space-between;gap:18px;margin:0 0 28px}.feedback-kicker{font-size:11px;letter-spacing:2px;font-weight:850;color:var(--fb-blue)}.public-feedback-head h2{font-size:clamp(24px,3.5vw,36px);line-height:1.15;font-weight:850;margin:8px 0}.public-feedback-head h2 span{color:var(--fb-blue)}.public-feedback-head p,.feedback-reviews-heading p{font-size:14px;color:var(--fb-muted);margin:0;line-height:1.6}.feedback-head-mark{width:58px;height:58px;flex:0 0 58px;border-radius:50%;display:grid;place-items:center;background:#e9f1ff;color:var(--fb-blue);font-size:25px}
+.feedback-overview{display:grid;grid-template-columns:minmax(190px,.72fr) minmax(0,1.6fr);gap:clamp(20px,5vw,62px);align-items:center;padding:20px 0 28px;border-bottom:1px solid #e7edf5}.feedback-score-block{text-align:center}.feedback-average{font-size:clamp(66px,9vw,100px);font-weight:750;line-height:.98;letter-spacing:-5px;color:var(--fb-blue);font-variant-numeric:tabular-nums}.feedback-average-stars{font-size:clamp(22px,3vw,30px);letter-spacing:3px;color:#f4ad35;margin:10px 0 4px;white-space:nowrap}.feedback-total{font-size:13px;color:var(--fb-muted)}.feedback-breakdown{display:grid;gap:12px}.feedback-rating-row{display:grid;grid-template-columns:22px minmax(0,1fr);align-items:center;gap:12px;color:#53627a;font-size:15px}.feedback-rating-row b{text-align:center;font-weight:750}.feedback-track{height:13px;border-radius:20px;background:#e3eaf5;overflow:hidden}.feedback-track i{display:block;height:100%;border-radius:20px;background:#8db5f5;transition:width .35s ease}
+.feedback-reviews-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:25px 0 14px}.feedback-reviews-heading h3{font-size:20px;margin:0 0 3px;font-weight:800;color:var(--fb-ink)}.feedback-reviews-heading p{font-size:12px}.feedback-controls{display:flex;gap:9px}.feedback-arrow{width:42px;height:42px;flex:0 0 42px;border:0;border-radius:50%;background:#e9f1ff;color:var(--fb-blue);cursor:pointer;display:grid;place-items:center;font-size:16px;transition:background .2s,color .2s,transform .2s}.feedback-arrow:hover{background:var(--fb-blue);color:white;transform:translateY(-2px)}.feedback-arrow:focus-visible,.feedback-dot:focus-visible{outline:3px solid #8db5f5;outline-offset:3px}
+.feedback-slider{display:flex;gap:16px;width:100%;overflow-x:auto;overscroll-behavior-x:contain;scroll-snap-type:x mandatory;scroll-behavior:smooth;padding:4px 2px 14px;scrollbar-width:none}.feedback-slider::-webkit-scrollbar{display:none}.feedback-card{flex:0 0 min(390px,82%);scroll-snap-align:start;background:#fff;border:1px solid #e7edf5;border-radius:22px;padding:22px;min-height:250px;display:flex;flex-direction:column;box-shadow:0 8px 24px rgba(25,53,91,.07);overflow:hidden}.feedback-card-top{display:flex;align-items:center;gap:12px}.feedback-avatar{width:46px;height:46px;flex:0 0 46px;border-radius:50%;background:#dcecff;color:#1859ad;display:grid;place-items:center;font-size:19px;font-weight:850}.feedback-person-name{font-size:15px;font-weight:800;color:var(--fb-ink);overflow-wrap:anywhere}.feedback-person-meta{font-size:12px;color:var(--fb-muted);margin-top:3px;overflow-wrap:anywhere}.feedback-card-rating{display:flex;align-items:center;gap:10px;margin:17px 0 0;color:#f1a72c}.feedback-card-stars{font-size:18px;letter-spacing:2px;white-space:nowrap}.feedback-date{font-size:12px;color:#7d899a}.feedback-card-comment{font-size:15px;line-height:1.65;color:#39485e;margin:14px 0 0;overflow-wrap:anywhere;white-space:pre-wrap;word-break:break-word}.feedback-slider-footer{display:flex;align-items:center;justify-content:center;gap:13px;color:#78869a;font-size:12px;padding-top:2px}.feedback-dots{display:flex;gap:6px;align-items:center}.feedback-dot{height:7px;width:7px;border:0;border-radius:10px;background:#d5deeb;padding:0;cursor:pointer}.feedback-dot.active{width:21px;background:var(--fb-blue)}.feedback-loading,.feedback-empty{min-height:145px;width:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;color:var(--fb-muted);font-size:13px;text-align:center}.feedback-spinner{width:28px;height:28px;border:3px solid #dce9fb;border-top-color:var(--fb-blue);border-radius:50%;animation:feedbackSpin .8s linear infinite}@keyframes feedbackSpin{to{transform:rotate(360deg)}}
+@media(max-width:680px){.public-feedback-section{width:calc(100% - 24px);margin:14px auto 42px;padding:21px 15px;border-radius:21px}.public-feedback-head{margin-bottom:18px}.feedback-head-mark{width:44px;height:44px;flex-basis:44px;font-size:19px}.public-feedback-head p{font-size:13px}.feedback-overview{grid-template-columns:1fr;gap:20px;padding:14px 0 22px}.feedback-score-block{display:grid;grid-template-columns:auto 1fr;grid-template-rows:auto auto;column-gap:15px;align-items:center;text-align:left;max-width:280px;margin:auto}.feedback-average{grid-row:1/3;font-size:68px}.feedback-average-stars{font-size:20px;letter-spacing:2px;margin:0;align-self:end}.feedback-total{font-size:12px;align-self:start}.feedback-breakdown{gap:8px}.feedback-rating-row{grid-template-columns:18px minmax(0,1fr);gap:9px;font-size:13px}.feedback-track{height:10px}.feedback-reviews-heading{margin:20px 0 12px}.feedback-reviews-heading h3{font-size:18px}.feedback-arrow{width:36px;height:36px;flex-basis:36px;font-size:14px}.feedback-slider{gap:12px;margin-right:-15px;padding-right:15px}.feedback-card{flex-basis:min(86%,330px);min-height:230px;padding:18px;border-radius:19px}.feedback-card-comment{font-size:14px}.feedback-card-stars{font-size:16px}.feedback-slider-footer{padding-top:3px}}
+@media(max-width:360px){.public-feedback-head{align-items:flex-start}.feedback-head-mark{display:none}.feedback-card{flex-basis:90%;padding:16px}.feedback-score-block{max-width:250px}}
+@media(prefers-reduced-motion:reduce){.feedback-slider{scroll-behavior:auto}.feedback-spinner{animation:none}.feedback-track i,.feedback-arrow{transition:none}}
 </style>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
@@ -1265,19 +1428,25 @@ body{
   const safe=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const val=(o,keys,fallback='')=>{for(const k of keys){if(o&&o[k]!=null&&String(o[k]).trim()!=='')return o[k]}return fallback};
   const dots=document.getElementById('feedbackDots'),count=document.getElementById('feedbackCount');
+  const ratingOf=x=>Math.max(1,Math.min(5,Math.round(Number(val(x,['rating','stars'],5))||5)));
   function show(items){
-    if(!items.length){slider.innerHTML='<div class="feedback-empty">No student feedback is available yet.</div>';count.textContent='Student Feedback';return;}
-    slider.innerHTML=items.map(x=>{const name=val(x,['name','studentName','userName','displayName'],'Diploma Engineers Student');const branch=val(x,['branch','course','department'],'Student');const comment=val(x,['comment','feedback','message','review','text'],'');const rating=Math.max(0,Math.min(5,Number(val(x,['rating','stars'],5))||5));const date=val(x,['date','createdAt','timestamp','time'],'');let dateText='';if(date){const d=typeof date==='number'?new Date(date):new Date(date);if(!isNaN(d))dateText=d.toLocaleDateString('en-IN',{day:'numeric',month:'short',year:'numeric'});}return `<article class="feedback-card"><div class="feedback-card-stars" aria-label="${rating} out of 5 stars">${'★'.repeat(rating)}${'☆'.repeat(5-rating)}</div><div class="feedback-card-comment">“${safe(comment||'Great learning experience!')}”</div><div class="feedback-card-person"><div class="feedback-avatar">${safe(name.trim().charAt(0).toUpperCase()||'S')}</div><div><div class="feedback-person-name">${safe(name)}</div><div class="feedback-person-meta">${safe(branch)}${dateText?' · '+safe(dateText):''}</div></div></div></article>`}).join('');
-    count.textContent=`${items.length} student feedback${items.length===1?'':'s'}`;dots.innerHTML=items.map((_,i)=>`<button class="feedback-dot ${i===0?'active':''}" aria-label="Go to feedback ${i+1}" type="button"></button>`).join('');
-    [...dots.children].forEach((d,i)=>d.addEventListener('click',()=>slider.children[i]?.scrollIntoView({behavior:'smooth',block:'nearest',inline:'center'})));
+    const total=items.length,counts=[0,0,0,0,0];items.forEach(x=>counts[ratingOf(x)-1]++);
+    const avg=total?items.reduce((sum,x)=>sum+ratingOf(x),0)/total:0;
+    document.getElementById('feedbackAverage').textContent=total?avg.toFixed(1):'--';
+    document.getElementById('feedbackAverageStars').textContent=total?'★'.repeat(Math.round(avg))+'☆'.repeat(5-Math.round(avg)):'☆☆☆☆☆';
+    document.getElementById('feedbackTotal').textContent=total?`${total.toLocaleString('en-IN')} verified student review${total===1?'':'s'}`:'No ratings yet';
+    [...document.querySelectorAll('.feedback-rating-row')].forEach((row,i)=>{const n=5-i;row.querySelector('b').textContent=n;row.querySelector('.feedback-track i').style.width=(total?counts[n-1]/total*100:0)+'%';row.setAttribute('aria-label',`${n} stars: ${counts[n-1]} reviews`)});
+    if(!total){slider.innerHTML='<div class="feedback-empty">No student reviews are available yet.</div>';count.textContent='Student Reviews';dots.innerHTML='';return;}
+    slider.innerHTML=items.map(x=>{const name=String(val(x,['name','studentName','userName','displayName'],'Diploma Engineers Student'));const branch=String(val(x,['branch','course','department'],'Student'));const comment=String(val(x,['comment','feedback','message','review','text'],''));const rating=ratingOf(x);const rawDate=val(x,['date','createdAt','timestamp','time'],'');let dateText='';if(rawDate){let d=typeof rawDate==='number'?new Date(rawDate<1e12?rawDate*1000:rawDate):new Date(rawDate);if(!isNaN(d))dateText=d.toLocaleDateString('en-IN',{day:'2-digit',month:'short',year:'numeric'});}return `<article class="feedback-card"><div class="feedback-card-top"><div class="feedback-avatar">${safe(name.trim().charAt(0).toUpperCase()||'S')}</div><div><div class="feedback-person-name">${safe(name)}</div><div class="feedback-person-meta">${safe(branch)}</div></div></div><div class="feedback-card-rating"><span class="feedback-card-stars" aria-label="${rating} out of 5 stars">${'★'.repeat(rating)}${'☆'.repeat(5-rating)}</span>${dateText?`<span class="feedback-date">${safe(dateText)}</span>`:''}</div><p class="feedback-card-comment">${safe(comment||'Great learning experience!')}</p></article>`}).join('');
+    count.textContent=`${total.toLocaleString('en-IN')} student review${total===1?'':'s'}`;dots.innerHTML=items.map((_,i)=>`<button class="feedback-dot ${i===0?'active':''}" aria-label="Go to review ${i+1}" type="button"></button>`).join('');
+    [...dots.children].forEach((d,i)=>d.addEventListener('click',()=>slider.children[i]?.scrollIntoView({behavior:'smooth',block:'nearest',inline:'start'})));
   }
-  document.getElementById('feedbackPrev')?.addEventListener('click',()=>slider.scrollBy({left:-Math.max(250,slider.clientWidth*.8),behavior:'smooth'}));
-  document.getElementById('feedbackNext')?.addEventListener('click',()=>slider.scrollBy({left:Math.max(250,slider.clientWidth*.8),behavior:'smooth'}));
+  document.getElementById('feedbackPrev')?.addEventListener('click',()=>slider.scrollBy({left:-Math.max(260,slider.clientWidth*.82),behavior:'smooth'}));
+  document.getElementById('feedbackNext')?.addEventListener('click',()=>slider.scrollBy({left:Math.max(260,slider.clientWidth*.82),behavior:'smooth'}));
   slider.addEventListener('scroll',()=>{const cards=[...slider.querySelectorAll('.feedback-card')];if(!cards.length)return;let idx=0,best=Infinity;cards.forEach((c,i)=>{const d=Math.abs(c.getBoundingClientRect().left-slider.getBoundingClientRect().left);if(d<best){best=d;idx=i}});[...dots.children].forEach((d,i)=>d.classList.toggle('active',i===idx));},{passive:true});
-  try{if(!firebase.apps.length)firebase.initializeApp(cfg);firebase.database().ref('feedback').once('value').then(snap=>{const raw=snap.val()||{};const items=Object.entries(raw).map(([id,v])=>({...((typeof v==='object'&&v)||{}),id})).filter(x=>val(x,['comment','feedback','message','review','text'],'').trim()).sort((a,b)=>{const t=x=>Number(val(x,['timestamp','createdAt','date','time'],0))||Date.parse(val(x,['timestamp','createdAt','date','time'],''))||0;return t(b)-t(a)});show(items)}).catch(err=>{console.warn('Public feedback load failed:',err);slider.innerHTML='<div class="feedback-empty">Student feedback could not load right now.<br>Firebase public read access for <b>/feedback</b> may need to be enabled.</div>';});}catch(e){slider.innerHTML='<div class="feedback-empty">Student feedback could not load right now.</div>';}
+  try{if(!firebase.apps.length)firebase.initializeApp(cfg);firebase.database().ref('feedback').once('value').then(snap=>{const raw=snap.val()||{};const items=Object.entries(raw).map(([id,v])=>({...((typeof v==='object'&&v)||{}),id})).filter(x=>val(x,['comment','feedback','message','review','text'],'').trim()).sort((a,b)=>{const t=x=>Number(val(x,['timestamp','createdAt','date','time'],0))||Date.parse(val(x,['timestamp','createdAt','date','time'],''))||0;return t(b)-t(a)});show(items)}).catch(err=>{console.warn('Public feedback load failed:',err);slider.innerHTML='<div class="feedback-empty">Student reviews could not load right now. Please try again later.</div>';document.getElementById('feedbackTotal').textContent='Ratings unavailable';});}catch(e){slider.innerHTML='<div class="feedback-empty">Student reviews could not load right now.</div>';document.getElementById('feedbackTotal').textContent='Ratings unavailable';}
 })();
 </script>
-
 
 
 <!-- APP DOWNLOAD / ABOUT -->

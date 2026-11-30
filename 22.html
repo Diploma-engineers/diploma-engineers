@@ -3038,22 +3038,15 @@ html,body{max-width:100%;overflow-x:hidden}
         </button>
 </div>
 </section>
-<!-- TRENDING SUBJECTS : FETCH ONLY tranding-no-box.html -->
-<div class="section-title">Trending <span>Subjects</span></div>
-<div class="home-external-wrap" id="trendingFetchWrap">
-<div class="home-external-loading">
-<i class="fas fa-spinner fa-spin"></i>
-<div>Loading trending subjects...</div>
-</div>
-<div class="home-external-error" id="trendingFetchError">
-<i class="fas fa-triangle-exclamation"></i>
-<h4>Trending page could not be loaded</h4>
-<p>The content could not be loaded right now. Please check your connection and try again.</p>
-<button onclick="loadTrendingPage(true)" type="button">Retry</button>
-</div>
-<iframe allow="fullscreen" class="home-external-frame" id="trendingFrame" loading="lazy" referrerpolicy="strict-origin-when-cross-origin" src="about:blank" title="Trending Subjects">
-</iframe>
-</div>
+<!-- STUDENT'S CHOICE: ranked course thumbnail slider -->
+<section class="de-student-choice" aria-label="Student Choice courses">
+  <div class="de-student-choice-heading"><h2>Students' <span>Choice</span></h2><span class="de-student-choice-badge"><i class="fa-solid fa-star"></i> Top 3 this week</span></div>
+  <div class="de-student-choice-window" id="deStudentChoiceWindow">
+    <div class="de-student-choice-track" id="deStudentChoiceTrack" aria-live="polite">
+      <div class="de-student-choice-loading"><i class="fa-solid fa-spinner fa-spin"></i> Loading student choice...</div>
+    </div>
+  </div>
+</section>
 <!-- EXPLORE GRID -->
 <div class="section-title">Explore</div>
 <div class="grid-2">
@@ -4887,6 +4880,8 @@ window.addEventListener('DOMContentLoaded', () => {
   onAuthStateChanged(auth, async (user) => {
     try {
       if (user) {
+        document.body.classList.add("de-authenticated");
+        document.body.classList.remove("de-auth-pending");
         // Always create a usable profile immediately from Firebase Auth.
         // This keeps Profile/Leaderboard working even if the profile node is
         // temporarily empty while the Realtime Database listener starts.
@@ -4948,6 +4943,8 @@ window.addEventListener('DOMContentLoaded', () => {
         loadStreak(user.uid);
         startCoinUsageTracker(user.uid);
       } else {
+        document.body.classList.remove("de-authenticated");
+        document.body.classList.remove("de-auth-pending");
         if (userProfileListener) {
           try { userProfileListener(); } catch (_) {}
           userProfileListener = null;
@@ -7218,7 +7215,7 @@ window.addEventListener('DOMContentLoaded', () => {
 <div class="coupon-row"><input autocomplete="off" class="utr-input coupon-input" id="paymentCouponCode" maxlength="40" placeholder="Enter coupon code" type="text"/><button class="coupon-apply" id="applyCouponBtn" type="button">Apply</button></div>
 <div aria-live="polite" class="coupon-status" id="couponStatus"></div>
 </div>
-<img alt="UPI Payment QR" class="payment-qr" src="https://anubhavfinance.wordpress.com/wp-content/uploads/2026/08/img_20260825_1112204877039392245140523.png"/>
+<img alt="Auto-generated UPI Payment QR" class="payment-qr" src=""/>
 <div class="payment-note">Pay using this QR and enter only your UTR / Transaction ID. Your profile details will be sent to the admin automatically.</div>
 <input id="paymentStudentName" type="hidden"/><input id="paymentStudentBranch" type="hidden"/><input id="paymentStudentMobile" type="hidden"/><input id="paymentStudentEmail" type="hidden"/>
 <label class="payment-field-label" for="paymentUTR">UTR / Transaction ID</label><input autocomplete="off" class="utr-input" id="paymentUTR" maxlength="80" placeholder="Enter UTR / Transaction ID" required="" type="text"/>
@@ -7274,7 +7271,23 @@ window.openCoursePayment = openPayment;
 const paidCourseIds=[]; // Hardcoded ₹99 courses removed. Firebase catalog courses remain enabled.
 const courseNames={};
 const overlay=document.getElementById('paymentOverlay'),courseEl=document.getElementById('paymentCourseName'),utrEl=document.getElementById('paymentUTR'),submitEl=document.getElementById('paymentSubmit'),statusEl=document.getElementById('paymentStatus');
-let db=null,auth2=null,currentUid=null,currentProfile={},currentCourse=null,accessUnsub=null,homeAccessUnsub=null,appliedCoupon=null,currentPaymentAmount=99,defaultPaymentQR='https://anubhavfinance.wordpress.com/wp-content/uploads/2026/08/img_20260825_1112204877039392245140523.png';
+let db=null,auth2=null,currentUid=null,currentProfile={},currentCourse=null,accessUnsub=null,homeAccessUnsub=null,appliedCoupon=null,currentPaymentAmount=99;
+const COURSE_PAYMENT_UPI_ID='astar22072006-1@okaxis';
+function courseUpiPaymentUri(amount,courseId){
+ const value=Math.max(0,Number(amount)||0).toFixed(2);
+ const title=String(courseNames[courseId]||getCourseDisplayName(courseId)||courseId||'Diploma Engineers Course').slice(0,70);
+ const params=new URLSearchParams({pa:COURSE_PAYMENT_UPI_ID,pn:'Diploma Engineers',am:value,cu:'INR',tn:'Course payment - '+title});
+ return 'upi://pay?'+params.toString();
+}
+function refreshCoursePaymentQR(){
+ const img=overlay?.querySelector('.payment-qr');if(!img||!currentCourse)return;
+ const upiUri=courseUpiPaymentUri(currentPaymentAmount,currentCourse);
+ img.dataset.upiUri=upiUri;img.dataset.qrSource='auto-generated';
+ img.alt='UPI QR for ₹'+Number(currentPaymentAmount).toFixed(2);
+ img.onerror=()=>{img.onerror=null;const note=overlay.querySelector('.payment-note');if(note)note.textContent='QR could not load. Open any UPI app and pay '+COURSE_PAYMENT_UPI_ID+' amount ₹'+Number(currentPaymentAmount).toFixed(2)+'. Then enter your UTR / Transaction ID.';};
+ img.src='https://api.qrserver.com/v1/create-qr-code/?size=360x360&format=png&margin=12&data='+encodeURIComponent(upiUri)+'&t='+Date.now();
+ const note=overlay.querySelector('.payment-note');if(note)note.textContent='Scan this QR with any UPI app and pay the exact amount shown. UPI ID: '+COURSE_PAYMENT_UPI_ID+'. Enter your UTR / Transaction ID after payment.';
+}
 // Coupon entry is enabled only for courses loaded from the Firebase Admin catalog.
  // Founder-created Admin coupons are validated from the Admin Firebase public index.
  // The student's Firebase purchase/access records and UTR approval flow remain unchanged.
@@ -7438,7 +7451,7 @@ async function findCouponRecord(courseId,code){
  const base='https://diplomaengineers-869df-default-rtdb.firebaseio.com';
  for(const path of paths){try{const r=await fetch(base+'/'+path.split('/').map(encodeURIComponent).join('/')+'.json',{cache:'no-store'});if(r.ok){const v=await r.json();if(v!==null&&v!==undefined){if(/\/(coupons|couponCodes|paymentCoupons)$/.test(path)){const hit=findCouponInMap(v,code);if(hit!==null&&hit!==undefined)return hit;}else return v;}}}catch(e){}}
  // Public, minimal coupon index: exposes only coupon code, QR, and owning admin UID.
- try{const r=await fetch(base+'/publicAdminCoupons/'+encodeURIComponent(String(code).trim().toUpperCase())+'.json',{cache:'no-store'});if(r.ok){const p=await r.json();if(p&&p.active!==false){const qr=String(p.qrUrl||p.couponQrImage||p.couponQrUrl||'');if(qr)return {...p,code,couponCode:code,couponOwnerUid:String(p.adminUid||p.couponOwnerUid||''),qrUrl:qr,couponQrImage:qr,price:p.price??(window.__deAdminCourseCatalog||{})[String(courseId)]?.price??99,source:'publicAdminCoupons'};}}}catch(e){console.warn('Public admin coupon lookup failed',e);}
+ try{const r=await fetch(base+'/publicAdminCoupons/'+encodeURIComponent(String(code).trim().toUpperCase())+'.json',{cache:'no-store'});if(r.ok){const p=await r.json();if(p&&p.active!==false)return {...p,code,couponCode:code,couponOwnerUid:String(p.adminUid||p.couponOwnerUid||''),price:p.price??(window.__deAdminCourseCatalog||{})[String(courseId)]?.price??99,source:'publicAdminCoupons'};}}catch(e){console.warn('Public admin coupon lookup failed',e);}
 
  // Admin-generated coupons live in the separate Diploma Engineers Admin Firebase.
  // Read the public coupon first, then its private record/profile for QR fallback and active status.
@@ -7464,10 +7477,7 @@ async function findCouponRecord(courseId,code){
    if(disabled(merged) || (access && disabled(access)) || (profile && disabled(profile))){
     return null;
    }
-   let qr=couponImageFrom(merged)||couponImageFrom(privateCoupon)||couponImageFrom(profile)||couponImageFrom(access);
-   if(qr){
-    return {...merged,code,couponCode:code,couponOwnerUid:owner,adminUid:owner,qrUrl:qr,couponQrImage:qr,source:'admin'};
-   }
+   return {...merged,code,couponCode:code,couponOwnerUid:owner,adminUid:owner,source:'admin'};
   }
  }catch(e){console.warn('Admin coupon lookup failed:',e);}
  return null;
@@ -7477,11 +7487,10 @@ async function applyPaymentCoupon(){
  const input=document.getElementById('paymentCouponCode');
  const btn=document.getElementById('applyCouponBtn');
  const code=String(input?.value||'').trim().toUpperCase();
- const img=overlay?.querySelector('.payment-qr');
  if(!currentCourse){couponStatus('Open a course payment card first.','err');return;}
  if(!code){appliedCoupon=null;{const base=(window.__deAdminCourseCatalog||{})[String(currentCourse)]||{};const v=Number(base.price??base.amount??99);currentPaymentAmount=Number.isFinite(v)&&v>=0?v:99;}
   const p=overlay.querySelector('.payment-price');if(p)p.textContent='₹'+currentPaymentAmount+' INR';
-  if(img){img.src=img.dataset.baseQr||defaultPaymentQR;img.dataset.qrSource='course-firebase';}
+  refreshCoursePaymentQR();
   const h=overlay.querySelector('.payment-head h3');if(h)h.textContent='Course Purchase • ₹'+currentPaymentAmount;
   couponStatus('Coupon removed. Standard course QR restored.','info');return;
  }
@@ -7491,13 +7500,10 @@ async function applyPaymentCoupon(){
  currentPaymentAmount=Number(catalogBeforeCheck.price??catalogBeforeCheck.amount??99)||99;
  const priceBeforeCheck=overlay.querySelector('.payment-price');if(priceBeforeCheck)priceBeforeCheck.textContent='₹'+currentPaymentAmount+' INR';
  const headBeforeCheck=overlay.querySelector('.payment-head h3');if(headBeforeCheck)headBeforeCheck.textContent='Course Purchase • ₹'+currentPaymentAmount;
- if(img&&img.dataset.baseQr){img.onerror=null;img.src=img.dataset.baseQr;}
  couponStatus('Checking coupon code…','info');
  try{
   const record=await findCouponRecord(currentCourse,code);
-  if(!record){appliedCoupon=null;couponStatus('Invalid coupon code, or no QR image is configured for this code.','err');return;}
-  const qr=couponImageFrom(record);
-  if(!qr){appliedCoupon=null;couponStatus('This coupon has no QR image configured. Please contact the admin.','err');return;}
+  if(!record){appliedCoupon=null;couponStatus('Invalid coupon code. Please check the code and try again.','err');return;}
   if(record.active===false||record.enabled===false||String(record.status||'').toLowerCase()==='disabled'){
    appliedCoupon=null;couponStatus('This coupon code is currently inactive.','err');return;
   }
@@ -7512,11 +7518,11 @@ async function applyPaymentCoupon(){
    const discountRaw=Number(record.discountAmount??record.discount??record.discount_amount);
    currentPaymentAmount=Number.isFinite(priceRaw)&&priceRaw>=0?priceRaw:(Number.isFinite(discountRaw)&&discountRaw>=0?Math.max(0,basePrice-discountRaw):basePrice);
   }
-  appliedCoupon={code,qrImage:qr,amount:currentPaymentAmount,label:String(record.title||record.name||code),couponOwnerUid:String(record.couponOwnerUid||record.adminUid||record.ownerUid||''),source:String(record.source||'course')};
-  if(img){if(!img.dataset.baseQr)img.dataset.baseQr=img.src;img.onerror=()=>{img.onerror=null;couponStatus('Coupon QR image could not be loaded. Check the image URL.','err');};img.src=qr;img.dataset.qrSource='coupon:'+code;}
+  appliedCoupon={code,amount:currentPaymentAmount,label:String(record.title||record.name||code),couponOwnerUid:String(record.couponOwnerUid||record.adminUid||record.ownerUid||''),source:String(record.source||'course')};
+  refreshCoursePaymentQR();
   const p=overlay.querySelector('.payment-price');if(p)p.textContent='₹'+currentPaymentAmount+' INR';
   const h=overlay.querySelector('.payment-head h3');if(h)h.textContent='Course Purchase • ₹'+currentPaymentAmount;
-  couponStatus((record.source==='admin'?'Admin coupon applied ✓ ₹30 discount and Admin QR updated. ':'Coupon applied ✓ QR updated for '+code+'. ' )+'Pay using this QR, then enter your UTR.','ok');
+  couponStatus((record.source==='admin'?'Admin coupon applied ✓ ₹30 discount applied. ':'Coupon applied ✓ Discount applied for '+code+'. ' )+'A new QR has been generated for the exact payable amount.','ok');
  }catch(e){console.error('Coupon apply error:',e);couponStatus('Could not check this coupon. Please try again.','err');}
  finally{if(btn){btn.disabled=false;btn.textContent='Apply';}}
 }
@@ -7537,10 +7543,10 @@ async function openPayment(courseId){
  const priceRaw=Number(courseRecord.price??courseRecord.amount??99);
  const price=Number.isFinite(priceRaw)&&priceRaw>=0?priceRaw:99;
  const priceEl=overlay.querySelector('.payment-price');if(priceEl)priceEl.textContent='₹'+price+' INR';const head=overlay.querySelector('.payment-head h3');if(head)head.textContent='Course Purchase • ₹'+price;
- utrEl.value='';appliedCoupon=null;currentPaymentAmount=price;setCouponVisibility(courseId);const couponInput=document.getElementById('paymentCouponCode');if(couponInput)couponInput.value='';couponStatus('');const qrImg=overlay.querySelector('.payment-qr');if(qrImg){qrImg.dataset.baseQr='';qrImg.dataset.qrSource='';}document.getElementById('paymentStudentName').value=currentProfile.name||'';document.getElementById('paymentStudentBranch').value=currentProfile.branch||'';document.getElementById('paymentStudentMobile').value=currentProfile.mobile||'';document.getElementById('paymentStudentEmail').value=currentProfile.email||'';showStatus('');submitEl.disabled=false;
+ utrEl.value='';appliedCoupon=null;currentPaymentAmount=price;setCouponVisibility(courseId);const couponInput=document.getElementById('paymentCouponCode');if(couponInput)couponInput.value='';couponStatus('');refreshCoursePaymentQR();document.getElementById('paymentStudentName').value=currentProfile.name||'';document.getElementById('paymentStudentBranch').value=currentProfile.branch||'';document.getElementById('paymentStudentMobile').value=currentProfile.mobile||'';document.getElementById('paymentStudentEmail').value=currentProfile.email||'';showStatus('');submitEl.disabled=false;
  overlay.style.setProperty('display','flex','important');overlay.style.setProperty('visibility','visible','important');overlay.style.setProperty('opacity','1','important');overlay.style.setProperty('z-index','2147483646','important');overlay.setAttribute('aria-hidden','false');
  const modal=overlay.querySelector('.payment-modal');if(modal){modal.style.setProperty('display','block','important');modal.style.setProperty('position','relative','important');modal.style.setProperty('z-index','1','important');}
- await loadAdminUploadedPaymentQR(courseId);if(qrImg){qrImg.dataset.baseQr=qrImg.src;qrImg.onerror=null;}
+ refreshCoursePaymentQR();
  if(signedIn)watchAccess(courseId);else showStatus('QR payment is available to view. Please sign in before submitting your UTR.','warn');
  setTimeout(()=>utrEl.focus(),80);
 }
@@ -7641,6 +7647,47 @@ async function applyPaidCards(){
   if(currentUid){for(const id of paidCourseIds) await syncPaidCardState(id);}
 }
 function restoreHomeUnlockCard(){const card=document.getElementById('homeUnlockCard');if(!card)return;card.classList.remove('has-approved-courses');card.onclick=()=>window.navigateTo('coursePage');card.innerHTML='<div class="content" id="homeUnlockDefault"><h4>Unlock Courses 🚀</h4><p>Get exclusive video courses, handwritten notes, PYQ solutions & e-books.</p></div><div class="icon-box" id="homeUnlockIcon"><i class="fas fa-graduation-cap"></i></div>';}
+let latestApprovedHomeCourses={};
+// Share the latest approved-course map with the separate course-reader ES module.
+window.__deLatestApprovedHomeCourses = latestApprovedHomeCourses;
+function hiddenDeletedHomeCourseIds(){try{return new Set(JSON.parse(localStorage.getItem('de_hidden_deleted_courses_'+String(currentUid||'guest'))||'[]').map(String));}catch(e){return new Set();}}
+function saveHiddenDeletedHomeCourse(id){const ids=hiddenDeletedHomeCourseIds();ids.add(String(id));try{localStorage.setItem('de_hidden_deleted_courses_'+String(currentUid||'guest'),JSON.stringify([...ids]));}catch(e){} }
+function courseDateLabel(ts){if(!ts)return 'Not available';try{return new Date(Number(ts)).toLocaleDateString('en-IN',{day:'2-digit',month:'short',year:'numeric'});}catch(e){return 'Not available';}}
+async function isCourseRemovedFromCatalog(courseId){
+ try{
+  ensureStudentFirebase();
+  const snap=await get(ref(catalogDb,`courseCatalog/${String(courseId)}`));
+  return !snap.exists();
+ }catch(err){console.warn('[Diploma Engineers] Could not verify course catalog status:',err);return null;}
+}
+function showDeletedPurchasedCourseWarning(courseId,accessData){
+ const old=document.getElementById('deDeletedPurchasedCourseModal');if(old)old.remove();
+ const expiry=courseExpiryInfo(accessData,courseId,currentUid).expiresAt;
+ const title=courseDisplayName(courseId,accessData);
+ const modal=document.createElement('div');modal.id='deDeletedPurchasedCourseModal';
+ modal.style.cssText='position:fixed;inset:0;z-index:2147483000;background:rgba(15,23,42,.58);backdrop-filter:blur(5px);display:flex;align-items:center;justify-content:center;padding:18px;';
+ modal.innerHTML=`<div role="dialog" aria-modal="true" aria-labelledby="deDeletedCourseTitle" style="width:min(100%,430px);background:#fff;border-radius:22px;padding:24px 20px;box-shadow:0 24px 70px rgba(15,23,42,.28);text-align:center"><div style="width:56px;height:56px;margin:0 auto 13px;border-radius:17px;background:#fff7ed;color:#ea580c;display:flex;align-items:center;justify-content:center;font-size:25px"><i class="fa-solid fa-triangle-exclamation"></i></div><h3 id="deDeletedCourseTitle" style="margin:0 0 8px;color:#111827;font-size:19px;font-weight:900">Course Not Available</h3><p style="margin:0 0 15px;color:#64748b;font-size:13px;line-height:1.55"><strong style="color:#334155">${esc(title)}</strong> has been removed from the course catalog by the Admin. You can no longer open its content.</p><div style="padding:12px 14px;border:1px solid #fed7aa;background:#fff7ed;border-radius:13px;text-align:left;margin-bottom:17px"><div style="font-size:11px;color:#9a3412;font-weight:800;text-transform:uppercase;letter-spacing:.4px;margin-bottom:4px">Your Course Expiry</div><div style="font-size:15px;color:#7c2d12;font-weight:900">${courseDateLabel(expiry)}</div></div><p style="margin:0 0 17px;color:#64748b;font-size:12px;line-height:1.45">Remove this unavailable course from your Home Screen's Unlock Courses list?</p><div style="display:flex;gap:10px"><button type="button" id="deDeletedCourseKeep" style="flex:1;min-height:45px;border:1px solid #dbe3ee;border-radius:12px;background:#fff;color:#334155;font-weight:800">Close</button><button type="button" id="deDeletedCourseRemove" style="flex:1;min-height:45px;border:0;border-radius:12px;background:#2563eb;color:#fff;font-weight:900"><i class="fa-solid fa-trash-can"></i> Remove</button></div></div>`;
+ document.body.appendChild(modal);
+ const close=()=>{modal.remove();const reader=document.getElementById('deCourseShell');if(reader&&reader.classList.contains('de-open')&&typeof window.closeIntegratedCourseReader==='function')window.closeIntegratedCourseReader();};
+ modal.querySelector('#deDeletedCourseKeep').addEventListener('click',close);
+ modal.addEventListener('click',e=>{if(e.target===modal)close();});
+ modal.querySelector('#deDeletedCourseRemove').addEventListener('click',()=>{saveHiddenDeletedHomeCourse(courseId);close();renderApprovedHomeCourses(latestApprovedHomeCourses);});
+}
+window.__deShowDeletedPurchasedCourseWarning = showDeletedPurchasedCourseWarning;
+async function handleApprovedHomeCourseOpen(courseId,accessData){
+ // Resolve the student's own access record even when this click did not originate
+ // from the Home Unlock Courses list (for example, the Course Details > View button).
+ let savedAccess=accessData||latestApprovedHomeCourses?.[String(courseId)]||null;
+ if(!savedAccess){try{savedAccess=await accessValue(String(courseId));}catch(err){console.warn('[Diploma Engineers] Could not read course access before opening:',err);}}
+ const removed=await isCourseRemovedFromCatalog(courseId);
+ if(removed===true && savedAccess && hasCourseAccess(savedAccess,courseId)){
+   showDeletedPurchasedCourseWarning(courseId,savedAccess);
+   return;
+ }
+ openCourse(courseId);
+}
+// Shared entry point for every Course Details / View / Explore route.
+window.deHandleDeletedPurchasedCourseOpen=handleApprovedHomeCourseOpen;
 function courseDisplayName(courseId,data){
 const raw=(data&&typeof data==='object')?(data.courseName||data.name||data.title||''):'';
 if(raw)return String(raw);
@@ -7652,7 +7699,8 @@ function renderApprovedHomeCourses(accessData){
 const card=document.getElementById('homeUnlockCard');
 if(!card)return;
 const source=(accessData&&typeof accessData==='object')?accessData:{};
-const approved=Object.entries(source).filter(([id,d])=>id&&hasCourseAccess(d,id)).map(([courseId,d])=>({courseId,data:d}));
+const hidden=hiddenDeletedHomeCourseIds();
+const approved=Object.entries(source).filter(([id,d])=>id&&hasCourseAccess(d,id)&&!hidden.has(String(id))).map(([courseId,d])=>({courseId,data:d}));
 if(!approved.length){restoreHomeUnlockCard();return;}
 card.classList.add('has-approved-courses');
 card.onclick=null;
@@ -7663,7 +7711,7 @@ const item=document.createElement('div');
 item.className='approved-home-course';
 const title=courseDisplayName(courseId,data);
 item.innerHTML=`<div class=\"approved-home-course-info\"><span class=\"approved-home-course-name\">${esc(title)}</span><span class=\"approved-home-course-status\"><i class=\"fa-solid fa-circle-check\"></i> PURCHASE VERIFIED • FULL ACCESS</span></div><button class=\"approved-home-course-open\" type=\"button\"><i class=\"fa-solid fa-play\"></i> OPEN COURSE</button>`;
-item.addEventListener('click',e=>{e.preventDefault();e.stopPropagation();openCourse(courseId);});
+item.addEventListener('click',e=>{e.preventDefault();e.stopPropagation();handleApprovedHomeCourseOpen(courseId,data);});
 list.appendChild(item);
 });
 }
@@ -7687,6 +7735,8 @@ if(verified)merged[courseId]={...verified,verified:true,status:'verified'};
 }
 });}
 console.log('[Diploma Engineers] Home unlocked courses:',merged);
+latestApprovedHomeCourses=merged;
+window.__deLatestApprovedHomeCourses = merged;
 renderApprovedHomeCourses(merged);
 }catch(err){console.error('[Diploma Engineers] Home course access error:',err);restoreHomeUnlockCard();}
 };
@@ -7888,7 +7938,7 @@ async function submitPurchase(){
       originalAmount:(()=>{const card=getCourseCard(currentCourse);const catalog=(window.__deAdminCourseCatalog||{})[String(currentCourse)]||{};const n=Number(catalog.price??catalog.amount??card?.dataset?.price??getCoursePrice(currentCourse));return Number.isFinite(n)&&n>=0?n:99;})(),
       discountAmount:Math.max(0,((()=>{const card=getCourseCard(currentCourse);const catalog=(window.__deAdminCourseCatalog||{})[String(currentCourse)]||{};const n=Number(catalog.price??catalog.amount??card?.dataset?.price??getCoursePrice(currentCourse));return Number.isFinite(n)&&n>=0?n:99;})())-(Number.isFinite(Number(currentPaymentAmount))&&Number(currentPaymentAmount)>=0?Number(currentPaymentAmount):(Number(getCoursePrice(currentCourse))||99))),
       currency:'INR',utr,couponCode:appliedCoupon?.code||'',couponUsed:!!(appliedCoupon?.code),
-      couponOwnerUid:appliedCoupon?.couponOwnerUid||'',couponAdminUid:appliedCoupon?.couponOwnerUid||'',paymentQrImage:appliedCoupon?.qrImage||overlay.querySelector('.payment-qr')?.src||'',
+      couponOwnerUid:appliedCoupon?.couponOwnerUid||'',couponAdminUid:appliedCoupon?.couponOwnerUid||'',paymentQrImage:overlay.querySelector('.payment-qr')?.dataset.upiUri||courseUpiPaymentUri(currentPaymentAmount,currentCourse),upiId:COURSE_PAYMENT_UPI_ID,
       status:'pending',verified:false,submittedAt:now,submittedDate:new Date(now).toLocaleDateString('en-IN',{timeZone:'Asia/Kolkata'}),submittedTime:new Date(now).toLocaleTimeString('en-IN',{timeZone:'Asia/Kolkata',hour:'2-digit',minute:'2-digit',second:'2-digit'}),
       name:String(studentName||currentProfile.name||'Student'),email:String(studentEmail||currentProfile.email||''),
       mobile:String(studentMobile||currentProfile.mobile||''),branch:String(studentBranch||currentProfile.branch||'Diploma Member'),
@@ -9243,6 +9293,7 @@ function renderAdminCourses(data){
  const grid=document.getElementById("adminUploadedCourseGrid");if(!grid)return;
  const entries=Object.entries(data||{}).filter(([id,c])=>id&&c&&typeof c==="object"&&isPublishedCourse(c)&&(c.title||c.name||c.courseName));
  window.__deAdminCourseCatalog=Object.fromEntries(entries);
+ if(typeof window.renderStudentChoiceCourses==='function') window.renderStudentChoiceCourses();
  if(!entries.length){
   grid.innerHTML='<div class="course-no-results show" style="display:block;grid-column:1/-1;padding:18px;border:1px dashed #cbd5e1;border-radius:12px;background:#fff;color:#64748b">No approved/published courses are available yet. In Admin Panel, set the course status to Approved/Published and save it.</div>';
   return;
@@ -9478,6 +9529,7 @@ function msg(text,type=''){const el=$('deCRMessage');el.textContent=text;el.clas
 function hideMsg(){$('deCRMessage').classList.add('decr-hidden');}
 function openShell(){if(!shell)return; shell.classList.add('de-open');shell.setAttribute('aria-hidden','false');shell.style.display='block';document.body.style.overflow='hidden';}
 function closeShell(){if(!shell)return;shell.classList.remove('de-open');shell.setAttribute('aria-hidden','true');shell.style.display='';document.body.style.overflow='';$('deCRMedia')?.replaceChildren();currentCourse=null;currentCourseId='';currentFolderItems=[];lastView='browser';}
+window.closeIntegratedCourseReader=closeShell;
 async function goBack(){
  // When backing out of video/PDF playback, restore the correct folder/subject title as well as the browser view.
  if(!$('deCRPlayer').classList.contains('decr-hidden')){if(typeof deCRReturnToFolderBrowser==='function'){deCRReturnToFolderBrowser();}else{showBrowser(false);}return;}
@@ -9733,7 +9785,21 @@ $('deCRPlayerKicker').textContent=(pdf?'PDF / STUDY RESOURCE':'VIDEO LECTURE')+'
  $('deCRUnlockBtn').onclick=openPaymentCard;$('deCRCounter').textContent=`${index+1} / ${currentFolderItems.length}`;$('deCRPrevious').disabled=index===0;$('deCRNext').disabled=index===currentFolderItems.length-1;$('deCRPrevious').onclick=()=>renderLesson(currentLessonIndex-1);$('deCRNext').onclick=()=>renderLesson(currentLessonIndex+1);$('deCRList').querySelectorAll('[data-de-lesson]').forEach(btn=>btn.classList.toggle('active',Number(btn.dataset.deLesson)===index));return;}$('deCRPlayerDesc').style.display='';$('deCRPlayerKicker').style.display='';$('deCRCreditNotice')?.style.removeProperty('display');$('deCRMedia').classList.remove('decr-locked-media');document.querySelector('.decr-video-feedback')?.style.removeProperty('display');$('deCRList').style.filter='';$('deCRList').style.pointerEvents='';$('deCRList').style.userSelect='';if(!url){media.innerHTML='<div class="decr-placeholder"><div class="big">📭</div><p>This item has no valid video/PDF URL. Please ask the course administrator to add a resource URL.</p></div>';}else if(pdf){const frame=document.createElement('iframe');frame.src=drivePreview(url)||url;frame.title=title;frame.loading='eager';frame.setAttribute('allow','fullscreen');frame.style.cssText='width:100%;height:100%;min-height:66vh;border:0;background:#fff;';media.appendChild(frame);}else{const drive=drivePreview(url);const embed=youtubeEmbed(url)||vimeoEmbed(url);if(drive){media.innerHTML=`<div class="decr-placeholder"><div class="big">↗</div><p>Google Drive resource को browser में खोलें।</p><a class="decr-link" href="${esc(url)}" target="_blank" rel="noopener noreferrer">Open Google Drive ↗</a></div>`;}else if(embed){const frame=document.createElement('iframe');frame.src=embed;frame.title=title;frame.allow='accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share';frame.allowFullscreen=true;frame.referrerPolicy='strict-origin-when-cross-origin';frame.loading='eager';frame.setAttribute('playsinline','');frame.style.cssText='width:100%;height:100%;min-height:0;border:0;display:block;background:#0b1220';media.appendChild(frame);}else if(/\.(mp4|webm|ogg|m4v)(?:[?#]|$)/i.test(url)){const video=document.createElement('video');video.src=url;video.controls=true;video.playsInline=true;video.preload='metadata';media.appendChild(video);}else{media.innerHTML=`<div class="decr-placeholder"><div class="big">▶️</div><p>This video may be hosted on a site that does not allow in-page playback. Use Open Source to view it.</p><a class="decr-link" href="${esc(url)}" target="_blank" rel="noopener noreferrer">Open video / resource ↗</a></div>`;}}
 $('deCRActions').innerHTML='';
 $('deCRCounter').textContent=`${index+1} / ${currentFolderItems.length}`;$('deCRPrevious').disabled=index===0;$('deCRNext').disabled=index===currentFolderItems.length-1;$('deCRPrevious').onclick=()=>renderLesson(currentLessonIndex-1);$('deCRNext').onclick=()=>renderLesson(currentLessonIndex+1);$('deCRList').querySelectorAll('[data-de-lesson]').forEach(btn=>btn.classList.toggle('active',Number(btn.dataset.deLesson)===index));const active=$('deCRList').querySelector('.decr-item.active');active?.scrollIntoView({block:'nearest',behavior:'smooth'});updateLikeUI();$('deCRRatingSummary').textContent='Rate this video or resource';}
-async function loadIntegratedCourse(courseId){const token=++loadingToken;currentCourseId=String(courseId||'');currentCourse=null;currentSubject='';currentFolder='';currentResourceType='';openShell();msg('Loading Course Content…');if(!currentCourseId){msg('Course ID is missing. Return to Courses and open the course again.','error');return;}try{ensureStudentFirebase();const readPromise=get(ref(catalogDb,`courseCatalog/${currentCourseId}`));const courseSnap=await Promise.race([readPromise,new Promise((_,reject)=>setTimeout(()=>reject(new Error('Firebase response timeout. Please check internet and courseCatalog read rules.')),12000))]);if(token!==loadingToken)return;if(!courseSnap.exists()){msg('Course not found. Check Admin Panel → diplomaengineers-869df → courseCatalog and verify this course ID.','error');return;}const course=courseSnap.val()||{};if(!coursePublished(course)){msg('This course is not published yet. Admin must set its status to Approved/Published.','error');return;}showCourse(course);}catch(err){console.error('[Diploma Engineers] Integrated course reader failed:',err);if(token===loadingToken)msg(`Course Content load नहीं हुआ: ${err?.code||err?.message||'Firebase error'}. Internet और diplomaengineers-869df → courseCatalog read permission जाँचें।`, 'error');}}
+async function loadIntegratedCourse(courseId){const token=++loadingToken;currentCourseId=String(courseId||'');currentCourse=null;currentSubject='';currentFolder='';currentResourceType='';openShell();msg('Loading Course Content…');if(!currentCourseId){msg('Course ID is missing. Return to Courses and open the course again.','error');return;}try{ensureStudentFirebase();const readPromise=get(ref(catalogDb,`courseCatalog/${currentCourseId}`));const courseSnap=await Promise.race([readPromise,new Promise((_,reject)=>setTimeout(()=>reject(new Error('Firebase response timeout. Please check internet and courseCatalog read rules.')),12000))]);if(token!==loadingToken)return;if(!courseSnap.exists()){
+  // A previously purchased course may have been deleted from the Admin catalog.
+  // Show the same expiry/removal warning used by the Home Unlock Courses list
+  // instead of exposing the internal Firebase diagnostic to the student.
+  let savedAccess=window.__deLatestApprovedHomeCourses?.[currentCourseId]||null;
+  if(!savedAccess){try{savedAccess=await accessValue(currentCourseId);}catch(accessErr){console.warn('[Diploma Engineers] Could not load deleted course access:',accessErr);}}
+  if(token!==loadingToken)return;
+  if(savedAccess&&hasCourseAccess(savedAccess,currentCourseId)){
+    window.__deShowDeletedPurchasedCourseWarning?.(currentCourseId,savedAccess);
+  }else{
+    closeShell();
+    alert('This course is no longer available. Please contact the administrator for help.');
+  }
+  return;
+}const course=courseSnap.val()||{};if(!coursePublished(course)){msg('This course is not published yet. Admin must set its status to Approved/Published.','error');return;}showCourse(course);}catch(err){console.error('[Diploma Engineers] Integrated course reader failed:',err);if(token===loadingToken)msg(`Course Content load नहीं हुआ: ${err?.code||err?.message||'Firebase error'}. Internet और diplomaengineers-869df → courseCatalog read permission जाँचें।`, 'error');}}
 let deSelectedStars=0;let deCurrentFeedbackKey='';let deCurrentFeedbackTitle='';
 function feedbackKey(){const raw=`${currentCourseId}_${currentSemester}_${currentFolder}_${currentLessonIndex}_${itemUrl(currentFolderItems[currentLessonIndex]||{})}`;return raw.toLowerCase().replace(/[^a-z0-9_-]+/g,'_').slice(0,180)||'lesson';}
 function updateLikeUI(){const key=feedbackKey(),storeKey='de_likes_'+key;let n=0,liked=false;try{const obj=JSON.parse(localStorage.getItem(storeKey)||'{"count":0,"liked":false}');n=Number(obj.count)||0;liked=!!obj.liked;}catch{}const b=$('deCRLikeBtn');if(b){b.classList.toggle('liked',liked);b.innerHTML=`${liked?'♥':'♡'} Like <span id="deCRLikeCount">${n}</span>`;}}
@@ -10244,7 +10310,16 @@ window.addEventListener('popstate',function(e){
  window.openFirebaseCourseDetails=async function(id){
   id=String(id||'');
   const c=(window.__deAdminCourseCatalog||{})[id];
-  if(!c){if(typeof window.openIntegratedCourse==='function')window.openIntegratedCourse(id);else window.__dePendingCourseId=id;return;}
+  if(!c){
+    // A missing local catalog entry may be a course the student already purchased
+    // but the Admin later deleted. Check courseAccess + Firebase catalog first.
+    if(typeof window.deHandleDeletedPurchasedCourseOpen==='function'){
+      await window.deHandleDeletedPurchasedCourseOpen(id);
+      return;
+    }
+    if(typeof window.openIntegratedCourse==='function')window.openIntegratedCourse(id);else window.__dePendingCourseId=id;
+    return;
+  }
   // Explore always opens course details so approved students can see the validity date under the title.
   activeId=id;window.__deCourseActiveDetailId=id;const title=c.title||c.name||c.courseName||'Course',branch=c.branch||c.category||'Diploma Engineering',price=Number(c.price??c.amount??99)||99;
   const banner=c.thumbnail||c.thumbnailUrl||c.bannerUrl||c.imageUrl||'';
@@ -12306,14 +12381,123 @@ body { align-items: stretch !important; }
 })();
 </script>
 
-<style id="de-branch-courses-hide-hero-banner-v1">
-/* Hide the large Explore Courses banner only when Courses is opened inside Branch. */
-#deBranchInlineContent #coursePage .course-page-hero,
-#deBranchInlineContent #coursePage > .hero.course-page-hero,
-#deBranchInlineContent #coursePage .course-page-hero .banner {
+<style id="de-login-before-app-visibility-fix">
+/* Before authentication, show ONLY the login/register screen.
+   This intentionally overrides older layout patches that force #app visible. */
+body:not(.de-authenticated) #app,
+body:not(.de-authenticated) #app .navbar,
+body:not(.de-authenticated) #app .bottom-nav {
   display: none !important;
+  visibility: hidden !important;
+  pointer-events: none !important;
 }
+body:not(.de-authenticated) #authPage {
+  display: flex !important;
+  position: fixed !important;
+  inset: 0 !important;
+  width: 100% !important;
+  height: 100vh !important;
+  min-height: 100vh !important;
+  margin: 0 !important;
+  padding: 20px 16px !important;
+  align-items: center !important;
+  justify-content: center !important;
+  overflow-y: auto !important;
+  z-index: 1000000 !important;
+  background: #fff !important;
+}
+body.de-authenticated #authPage { display: none !important; }
+body.de-authenticated #app { display: block !important; visibility: visible !important; pointer-events: auto !important; }
 </style>
+
+<style id="de-students-choice-slider-style">
+.de-student-choice{width:100%;margin:18px 0 16px;overflow:hidden}
+.de-student-choice-heading{display:flex;align-items:center;gap:12px;margin:0 0 10px;padding:0 10px;flex-wrap:wrap}
+/* Match the Explore section heading typography; both words stay bold. */
+.de-student-choice-heading h2{margin:0;color:#171717;font-size:16px;font-weight:700;letter-spacing:0;line-height:1.3}
+.de-student-choice-heading h2 span{color:#2563eb;font-weight:700}
+.de-student-choice-badge{display:inline-flex;align-items:center;gap:6px;padding:5px 10px;border-radius:999px;background:#eff6ff;color:#1d4ed8;font-size:11px;font-weight:700;white-space:nowrap}
+.de-student-choice-badge i{color:#2563eb;font-size:10px}
+/* Manual swipe/drag only: no autoplay and no arrow controls. */
+.de-student-choice-window{width:100%;overflow-x:auto;overflow-y:hidden;position:relative;padding:8px 6vw 18px;scroll-behavior:smooth;scroll-snap-type:x mandatory;scrollbar-width:none;-webkit-overflow-scrolling:touch;touch-action:pan-x;cursor:grab}
+.de-student-choice-window:active{cursor:grabbing}
+.de-student-choice-window::-webkit-scrollbar{display:none}
+.de-student-choice-track{display:flex;align-items:center;gap:clamp(95px,11vw,190px);width:max-content;min-width:100%;padding:0 10px 0 4px;overflow:visible;will-change:scroll-position}
+.de-student-choice-card{position:relative;display:block;flex:0 0 clamp(290px,22.5vw,380px);width:clamp(290px,22.5vw,380px);aspect-ratio:16/9;border:0;padding:0;background:#eef2f7;border-radius:13px;overflow:visible;cursor:pointer;box-shadow:0 6px 18px rgba(15,23,42,.10);text-align:left;isolation:isolate;scroll-snap-align:start}
+.de-student-choice-card img{display:block;width:100%;height:100%;object-fit:contain;border-radius:13px;overflow:hidden;position:relative;z-index:1;background:#f8fafc}
+/* Large outlined ranking numerals overlap the thumbnail's lower-left edge. */
+.de-student-choice-rank{position:absolute;z-index:3;left:-48px;bottom:-13px;top:auto;width:auto;height:auto;display:block;border:0;border-radius:0;padding:0;background:transparent;color:#fff;-webkit-text-fill-color:#fff;-webkit-text-stroke:3px #171717;font-size:clamp(88px,9vw,148px);font-weight:900;line-height:.82;letter-spacing:-5px;text-shadow:0 1px 0 rgba(0,0,0,.08);box-shadow:none;pointer-events:none;backdrop-filter:none}
+.de-student-choice-card:active{transform:scale(.99)}
+.de-student-choice-loading{height:130px;display:flex;align-items:center;justify-content:center;gap:9px;color:#64748b;font-size:13px;font-weight:700;width:min(90vw,480px)}
+@media(max-width:600px){
+ .de-student-choice{margin:15px 0 13px}
+ .de-student-choice-heading{gap:9px;margin-bottom:8px;padding:0 5px}
+ .de-student-choice-heading h2{font-size:16px}
+ .de-student-choice-badge{font-size:10px;padding:5px 8px}
+ .de-student-choice-window{padding:7px 28px 15px}
+ .de-student-choice-track{gap:54px;padding:0 6px}
+ .de-student-choice-card{flex-basis:76vw;width:76vw;border-radius:11px}
+ .de-student-choice-card img{border-radius:11px}
+ .de-student-choice-rank{left:-22px;bottom:-7px;font-size:clamp(68px,19vw,105px);-webkit-text-stroke:2px #171717;letter-spacing:-3px}
+ .de-student-choice-loading{height:110px}
+}
+@media(min-width:601px) and (max-width:900px){.de-student-choice-card{flex-basis:42vw;width:42vw}.de-student-choice-track{gap:clamp(65px,9vw,100px)}.de-student-choice-rank{left:-34px;font-size:clamp(90px,11vw,120px)}}
+</style>
+<script id="de-students-choice-slider-script">
+(function(){
+ const specs=[
+  {rank:1,label:'First Year Complete Course',test:c=>{const t=[c.title,c.name,c.courseName,c.description].join(' ').toLowerCase();const b=[c.branch,c.category].join(' ').toLowerCase();return /(1st|first)\s*year/.test(t)&&/(complete|full|all subject|all-subject)/.test(t);}},
+  {rank:2,label:'Civil Engineering Second Year',test:c=>{const t=[c.title,c.name,c.courseName,c.description].join(' ').toLowerCase();const b=[c.branch,c.category].join(' ').toLowerCase();return /civil/.test(b+' '+t)&&/(2nd|second|2\s*nd)\s*year/.test(t);}},
+  {rank:3,label:'Computer Science',test:c=>{const t=[c.title,c.name,c.courseName,c.description].join(' ').toLowerCase();const b=[c.branch,c.category].join(' ').toLowerCase();return /(computer\s*science|\bcs\b)/.test(b+' '+t);}}
+ ];
+ const esc=s=>String(s??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
+ function getImage(c){return c.thumbnail||c.thumbnailUrl||c.bannerUrl||c.imageUrl||c.coverImage||c.coverUrl||'';}
+ function selectCourse(entries,spec){
+  const matches=entries.filter(([id,c])=>spec.test(c)&&getImage(c));
+  if(!matches.length)return null;
+  // Prefer course names that clearly identify the requested year/branch; preserve catalog order for ties.
+  matches.sort((a,b)=>{
+   const score=([a[1].title,a[1].name,a[1].courseName].join(' ').toLowerCase());
+   const scoreB=([b[1].title,b[1].name,b[1].courseName].join(' ').toLowerCase());
+   const exact=s=> (/(complete|full)/.test(s)?3:0)+(/civil/.test(s)?2:0)+(/computer\s*science/.test(s)?2:0)+(/(1st|first|2nd|second)\s*year/.test(s)?2:0);
+   return exact(scoreB)-exact(score);
+  });
+  return matches[0];
+ }
+ function cardHTML(item,spec){
+  const [id,c]=item;const img=esc(getImage(c));const title=esc(c.title||c.name||c.courseName||spec.label);
+  return `<button type="button" class="de-student-choice-card" data-student-choice-course="${esc(id)}" aria-label="Rank ${spec.rank}: ${title}"><span class="de-student-choice-rank">${spec.rank}</span><img src="${img}" alt="${title}" loading="lazy" draggable="false"></button>`;
+ }
+ window.renderStudentChoiceCourses=function(){
+  const track=document.getElementById('deStudentChoiceTrack');if(!track)return;
+  const catalog=window.__deAdminCourseCatalog||{};
+  const entries=Object.entries(catalog).filter(([id,c])=>id&&c&&typeof c==='object');
+  const chosen=specs.map(spec=>({spec,item:selectCourse(entries,spec)})).filter(x=>x.item);
+  if(!chosen.length){track.innerHTML='<div class="de-student-choice-loading">Students’ Choice courses will appear here when matching published courses with thumbnails are available.</div>';return;}
+  const html=chosen.map(x=>cardHTML(x.item,x.spec)).join('');
+  // Manual horizontal slider: no autoplay and no duplicated cards.
+  track.innerHTML=html;
+  const windowEl=document.getElementById('deStudentChoiceWindow');
+  if(windowEl&&!windowEl.dataset.dragBound){
+   windowEl.dataset.dragBound='1';
+   let down=false,startX=0,startScroll=0,moved=false;
+   windowEl.addEventListener('pointerdown',e=>{if(e.pointerType==='mouse'&&e.button!==0)return;down=true;moved=false;startX=e.clientX;startScroll=windowEl.scrollLeft;});
+   windowEl.addEventListener('pointermove',e=>{if(!down)return;const dx=e.clientX-startX;if(Math.abs(dx)>5)moved=true;if(moved){windowEl.scrollLeft=startScroll-dx;}});
+   const stopDrag=()=>{down=false;};
+   windowEl.addEventListener('pointerup',stopDrag);windowEl.addEventListener('pointercancel',stopDrag);windowEl.addEventListener('pointerleave',stopDrag);
+   windowEl.addEventListener('click',e=>{if(moved){e.preventDefault();e.stopPropagation();moved=false;}},true);
+  }
+  track.querySelectorAll('[data-student-choice-course]').forEach(btn=>btn.addEventListener('click',e=>{
+   e.preventDefault();e.stopPropagation();
+   const id=String(btn.getAttribute('data-student-choice-course')||'');
+   if(id&&typeof window.openFirebaseCourseDetails==='function')window.openFirebaseCourseDetails(id);
+   else if(id)window.__dePendingCourseId=id;
+  }));
+ };
+ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',()=>window.renderStudentChoiceCourses(),{once:true});
+ else window.renderStudentChoiceCourses();
+})();
+</script>
 
 </body>
 </html>

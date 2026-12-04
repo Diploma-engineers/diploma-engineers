@@ -1,10 +1,8 @@
 const { google } = require("googleapis");
 
-const MAX_FILE_SIZE = 5 * 1024 * 1024 * 1024; // 5 GB
+const MAX_FILE_SIZE = 5 * 1024 * 1024 * 1024;
 
-async function uploadHandler(req, res) {
-
-    // Only POST requests allowed
+module.exports = async function handler(req, res) {
     if (req.method !== "POST") {
         return res.status(405).json({
             success: false,
@@ -13,8 +11,6 @@ async function uploadHandler(req, res) {
     }
 
     try {
-
-        // Required environment variables
         const requiredVariables = [
             "GOOGLE_CLIENT_ID",
             "GOOGLE_CLIENT_SECRET",
@@ -25,16 +21,12 @@ async function uploadHandler(req, res) {
 
         for (const variable of requiredVariables) {
             if (!process.env[variable]) {
-                console.error("Missing environment variable:", variable);
-
-                return res.status(500).json({
-                    success: false,
-                    message: "Server configuration is incomplete. Check Vercel environment variables."
-                });
+                throw new Error(
+                    "Missing environment variable: " + variable
+                );
             }
         }
 
-        // Read request data
         const {
             fileName,
             size,
@@ -46,7 +38,6 @@ async function uploadHandler(req, res) {
 
         const fileSize = Number(size);
 
-        // Validate filename
         if (
             typeof fileName !== "string" ||
             !fileName.trim() ||
@@ -58,7 +49,6 @@ async function uploadHandler(req, res) {
             });
         }
 
-        // Validate file size
         if (
             !Number.isSafeInteger(fileSize) ||
             fileSize <= 0 ||
@@ -66,17 +56,15 @@ async function uploadHandler(req, res) {
         ) {
             return res.status(400).json({
                 success: false,
-                message: "PDF size must be greater than 0 and no more than 5 GB."
+                message: "PDF size must be between 1 byte and 5 GB."
             });
         }
 
-        // Sanitize filename
         const safeFilename = fileName
             .trim()
             .replace(/[^\w.\- ]/g, "_")
             .substring(0, 180);
 
-        // Google OAuth authentication
         const auth = new google.auth.OAuth2(
             process.env.GOOGLE_CLIENT_ID,
             process.env.GOOGLE_CLIENT_SECRET,
@@ -87,16 +75,13 @@ async function uploadHandler(req, res) {
             refresh_token: process.env.GOOGLE_REFRESH_TOKEN
         });
 
-        // Generate Google access token
         const tokenResponse = await auth.getAccessToken();
-
         const accessToken = tokenResponse && tokenResponse.token;
 
         if (!accessToken) {
-            throw new Error("Google authentication failed. Access token not received.");
+            throw new Error("Google authentication failed.");
         }
 
-        // Prepare PDF description
         const description = [
             "Uploaded through Diploma Engineers",
             "Branch: " + (branch || "Not specified"),
@@ -105,19 +90,16 @@ async function uploadHandler(req, res) {
             "Title: " + (title || safeFilename)
         ].join("\n");
 
-        // Create Google Drive resumable upload session
         const driveResponse = await fetch(
             "https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable&fields=id,name,mimeType,size,webViewLink",
             {
                 method: "POST",
-
                 headers: {
-                    "Authorization": "Bearer " + accessToken,
+                    Authorization: "Bearer " + accessToken,
                     "Content-Type": "application/json; charset=UTF-8",
                     "X-Upload-Content-Type": "application/pdf",
                     "X-Upload-Content-Length": String(fileSize)
                 },
-
                 body: JSON.stringify({
                     name: safeFilename,
                     mimeType: "application/pdf",
@@ -129,53 +111,42 @@ async function uploadHandler(req, res) {
             }
         );
 
-        // Check Google Drive response
         if (!driveResponse.ok) {
-
-            const errorText = await driveResponse.text();
+            const error = await driveResponse.text();
 
             console.error(
-                "Google Drive Session Error:",
+                "Drive Session Error:",
                 driveResponse.status,
-                errorText
+                error
             );
 
             throw new Error(
-                "Google Drive session creation failed. HTTP " +
-                driveResponse.status +
-                ". Check OAuth permissions, Drive API and folder access."
+                "Google Drive session failed. HTTP " +
+                driveResponse.status
             );
         }
 
-        // Get resumable upload URL
         const uploadUrl = driveResponse.headers.get("location");
 
         if (!uploadUrl) {
             throw new Error(
-                "Google Drive did not return a resumable upload URL."
+                "Google Drive did not return an upload URL."
             );
         }
 
-        // Return upload session to browser
         return res.status(200).json({
             success: true,
-            message: "Google Drive upload session created successfully.",
             uploadUrl: uploadUrl,
             fileName: safeFilename,
             fileSize: fileSize
         });
 
     } catch (error) {
-
-        // Server-side error logging
-        console.error("Drive Upload Error:", error.message);
-        console.error(error.stack || error);
+        console.error("Upload Session Error:", error);
 
         return res.status(500).json({
             success: false,
-            message: error.message || "Upload failed."
+            message: error.message || "Upload session creation failed."
         });
     }
-}
-
-module.exports = uploadHandler;
+};

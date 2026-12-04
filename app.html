@@ -2970,7 +2970,7 @@ body:not(.de-special-user) .feedback-admin-actions{display:none!important}
 <button class="drawer-item" onclick="drawerNavigate('profilePage')"><i class="fas fa-user"></i><span>My Profile</span></button>
 <button class="drawer-item" onclick="drawerNavigate('leaderboardPage')"><i class="fas fa-trophy"></i><span>Leaderboard</span></button>
 <button class="drawer-item" onclick="drawerNavigate('communityPage')"><i class="fas fa-users"></i><span>Community</span></button>
-<a aria-label="Open Help / How to Use guide" class="drawer-item drawer-social-link" href="help.html"><i class="fas fa-circle-question" style="color:#2563eb"></i><span>Help / How to Use</span><i class="fas fa-arrow-up-right-from-square" style="margin-left:auto;font-size:11px;opacity:.55"></i></a>
+<button class="drawer-item" onclick="drawerNavigate('earningPage')" type="button"><i class="fas fa-wallet" style="color:#2563eb"></i><span>Earning</span></button>
 <div class="drawer-section-title">Settings</div>
 <div class="drawer-theme-row"><div class="drawer-theme-info"><i class="fas fa-circle-half-stroke"></i><span>Light / Dark Mode</span></div><button aria-label="Toggle theme" class="theme-switch" id="drawerThemeSwitch" onclick="toggleAppTheme()" type="button"></button></div>
 <div class="drawer-section-title">Admin</div>
@@ -2992,6 +2992,10 @@ body:not(.de-special-user) .feedback-admin-actions{display:none!important}
 <span class="header-bell-wrap"><button aria-label="Notifications" class="header-bell-btn" id="headerBellBtn" onclick="openNewsNotifications()" title="Notifications" type="button"><i class="fas fa-bell"></i></button><span aria-label="New news count" class="news-badge" id="newsBadge">0</span></span>
 </div>
 <div class="nav-right-box">
+<div class="earning-header-actions" id="earningHeaderActions">
+<button type="button" class="earning-header-btn earning-money-btn" aria-label="Earning summary" onclick="openDEStudentEarnings()"><i class="fas fa-indian-rupee-sign"></i></button>
+<button type="button" class="earning-header-btn earning-profile-btn" aria-label="Student profile" onclick="openDEStudentEarningProfile()"><i class="fas fa-user-circle"></i></button>
+</div>
 <!-- COIN BUTTON IN HEADER -->
 <button class="coin-btn" onclick="navigateTo('leaderboardPage')">
 <i class="fas fa-coins"></i>
@@ -3009,6 +3013,355 @@ body:not(.de-special-user) .feedback-admin-actions{display:none!important}
 <i class="fas fa-user-circle"></i>
 </div>
 </div>
+</div>
+<!-- EARNING PAGE: embedded PDF Maker & Upload tool -->
+<div class="page" id="earningPage" aria-label="Earning PDF Maker">
+  <iframe id="deEarningPdfMakerFrame" title="Diploma Engineers PDF Maker and Upload" loading="eager" sandbox="allow-scripts allow-forms allow-same-origin allow-downloads allow-modals allow-popups allow-popups-to-escape-sandbox" srcdoc="&lt;!DOCTYPE html&gt;
+&lt;html lang=&quot;hi&quot;&gt;
+&lt;head&gt;
+&lt;base href=&quot;./&quot;&gt;
+&lt;meta charset=&quot;UTF-8&quot;&gt;
+&lt;meta name=&quot;viewport&quot; content=&quot;width=device-width, initial-scale=1&quot;&gt;
+&lt;meta name=&quot;theme-color&quot; content=&quot;#10213a&quot;&gt;
+&lt;title&gt;PDF Upload | Diploma Engineers&lt;/title&gt;
+&lt;link rel=&quot;preconnect&quot; href=&quot;https://fonts.googleapis.com&quot;&gt;
+&lt;link rel=&quot;preconnect&quot; href=&quot;https://fonts.gstatic.com&quot; crossorigin&gt;
+&lt;link href=&quot;https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&amp;display=swap&quot; rel=&quot;stylesheet&quot;&gt;
+&lt;style&gt;
+*{box-sizing:border-box}html,body{margin:0!important;padding:0!important;background:#f7f9fc;color:#172033;font-family:&#x27;Poppins&#x27;,system-ui,sans-serif}
+.app{max-width:680px;margin:12px auto;background:#fff;border:1px solid #dce5f1;border-radius:20px;padding:22px;box-shadow:0 14px 40px #10213a14}
+.head{display:flex;align-items:center;gap:12px;margin-bottom:20px}.mark{width:48px;height:48px;border-radius:14px;background:#10213a;color:white;display:grid;place-items:center;font-weight:800}
+h1{font-size:clamp(21px,4vw,27px);margin:0;color:#10213a}.muted{font-size:13px;color:#64748b;margin-top:4px}
+.drop{border:2px dashed #91a7c8;background:#f8fbff;border-radius:15px;padding:28px 15px;text-align:center;cursor:pointer}
+.drop strong{display:block;margin:8px 0 4px}.drop small{color:#64748b}
+input{display:none}.file{display:none;margin-top:12px;background:#f1f5f9;border-radius:10px;padding:11px;font-size:13px;overflow-wrap:anywhere}
+.app button{width:100%;border:0;border-radius:12px;padding:14px 16px;font:700 15px system-ui;cursor:pointer;margin-top:16px}
+.app button:disabled{opacity:.5;cursor:not-allowed}.primary{background:#2563eb;color:white}.download{display:none;background:#15803d;color:#fff}
+&lt;br&gt;
+.progress{display:none;margin-top:18px}.line{display:flex;justify-content:space-between;font-size:13px;margin-bottom:8px;color:#475569}
+.track{height:10px;background:#e2e8f0;border-radius:30px;overflow:hidden}.bar{height:100%;width:0;background:linear-gradient(90deg,#2563eb,#14b8a6);transition:width .2s}
+.modal{display:none;position:fixed;inset:0;background:#0f172acc;z-index:50;align-items:center;justify-content:center;padding:18px}.modal-card{width:min(100%,420px);background:#fff;border-radius:18px;padding:22px;box-shadow:0 20px 60px #0005}.modal-card h2{margin:0 0 8px;color:#10213a;font-size:21px}.modal-card p{color:#475569;font-size:14px;line-height:1.55;margin:0}.modal-actions{display:flex;gap:10px;margin-top:18px}.modal-actions button{width:auto;margin:0;flex:1}.view{background:#e2e8f0;color:#10213a}.send{background:#16a34a;color:#fff}.note{margin-top:17px;padding:12px;border-radius:11px;background:#f8fafc;color:#475569;font-size:12px;line-height:1.55}
+@media(max-width:500px){
+ .app{padding:17px;border-radius:16px}
+ /* Keep the shared site header logo and hamburger on one horizontal row. */
+ #header{position:relative!important;z-index:1000!important;width:100%!important;}
+ #header &gt; header,
+ #header .navbar,
+ #header .navbar .container,
+ #header .navbar .container-fluid,
+ #header .header-container,
+ #header .header-inner,
+ #header .header-content,
+ #header .topbar,
+ #header .top-bar,
+ #header .nav-container{
+   display:flex!important;flex-direction:row!important;align-items:center!important;
+   justify-content:space-between!important;flex-wrap:nowrap!important;
+   width:100%!important;max-width:100%!important;
+ }
+ #header .navbar{min-height:68px!important;padding:8px 14px!important;}
+ #header .navbar-brand{display:flex!important;align-items:center!important;flex:0 1 auto!important;min-width:0!important;margin:0!important;}
+ #header .navbar-toggler,
+ #header .menu-toggle,
+ #header .hamburger,
+ #header .hamburger-menu,
+ #header .menu-btn,
+ #header .mobile-menu-btn,
+ #header #menuToggle,
+ #header #menu-toggle,
+ #header button[aria-label*=&quot;menu&quot; i],
+ #header button[title*=&quot;menu&quot; i]{
+   display:flex!important;align-items:center!important;justify-content:center!important;
+   flex:0 0 auto!important;align-self:center!important;margin:0 0 0 auto!important;
+   position:relative!important;inset:auto!important;transform:none!important;
+ }
+ #header .navbar-toggler{margin-left:auto!important;}
+ #header nav{min-width:0!important;}
+}
+&lt;br&gt;
+&lt;br&gt;
+&lt;br&gt;
+&lt;/style&gt;&lt;/head&gt;
+&lt;body&gt;
+&lt;br&gt;
+&lt;br&gt;
+&lt;main class=&quot;app&quot;&gt;
+ &lt;div class=&quot;head&quot;&gt;&lt;div class=&quot;mark&quot;&gt;DE&lt;/div&gt;&lt;div&gt;&lt;h1&gt;Diploma Engineers PDF Maker&lt;/h1&gt;&lt;div class=&quot;muted&quot;&gt;PDF Maker &amp; Upload&lt;/div&gt;&lt;/div&gt;&lt;/div&gt;
+ &lt;label for=&quot;branch&quot; style=&quot;display:block;font-size:14px;font-weight:700;margin:14px 0 6px&quot;&gt;Select Branch&lt;/label&gt;
+ &lt;select id=&quot;branch&quot; style=&quot;display:block;width:100%;padding:12px;border:1px solid #cbd5e1;border-radius:10px;background:white;font:14px system-ui;margin-bottom:12px&quot; required&gt;
+  &lt;option value=&quot;&quot;&gt;Select Branch&lt;/option&gt;&lt;option value=&quot;Common&quot;&gt;Common&lt;/option&gt;&lt;option value=&quot;Civil&quot;&gt;Civil Engineering&lt;/option&gt;&lt;option value=&quot;Mechanical&quot;&gt;Mechanical Engineering&lt;/option&gt;&lt;option value=&quot;Electrical&quot;&gt;Electrical Engineering&lt;/option&gt;&lt;option value=&quot;Electronics&quot;&gt;Electronics Engineering&lt;/option&gt;&lt;option value=&quot;Computer Science&quot;&gt;Computer Science&lt;/option&gt;&lt;option value=&quot;Information Technology&quot;&gt;Information Technology&lt;/option&gt;&lt;option value=&quot;Agricultural&quot;&gt;Agricultural Engineering&lt;/option&gt;
+ &lt;/select&gt;
+ &lt;label for=&quot;year&quot; style=&quot;display:block;font-size:14px;font-weight:700;margin:14px 0 6px&quot;&gt;Select Year&lt;/label&gt;
+ &lt;select id=&quot;year&quot; style=&quot;display:block;width:100%;padding:12px;border:1px solid #cbd5e1;border-radius:10px;background:white;font:14px system-ui;margin-bottom:12px&quot; required&gt;
+  &lt;option value=&quot;&quot;&gt;Select Year&lt;/option&gt;&lt;option value=&quot;First Year&quot;&gt;First Year&lt;/option&gt;&lt;option value=&quot;Second Year&quot;&gt;Second Year&lt;/option&gt;&lt;option value=&quot;Third Year&quot;&gt;Third Year&lt;/option&gt;
+ &lt;/select&gt;
+ &lt;label for=&quot;semester&quot; style=&quot;display:block;font-size:14px;font-weight:700;margin:14px 0 6px&quot;&gt;Select Semester&lt;/label&gt;
+ &lt;select id=&quot;semester&quot; style=&quot;display:block;width:100%;padding:12px;border:1px solid #cbd5e1;border-radius:10px;background:white;font:14px system-ui;margin-bottom:12px&quot; required&gt;
+  &lt;option value=&quot;&quot;&gt;Select Semester&lt;/option&gt;&lt;option value=&quot;1&quot;&gt;1st Semester&lt;/option&gt;&lt;option value=&quot;2&quot;&gt;2nd Semester&lt;/option&gt;&lt;option value=&quot;3&quot;&gt;3rd Semester&lt;/option&gt;&lt;option value=&quot;4&quot;&gt;4th Semester&lt;/option&gt;&lt;option value=&quot;5&quot;&gt;5th Semester&lt;/option&gt;&lt;option value=&quot;6&quot;&gt;6th Semester&lt;/option&gt;
+ &lt;/select&gt;
+ &lt;label for=&quot;category&quot; style=&quot;display:block;font-size:14px;font-weight:700;margin:14px 0 6px&quot;&gt;Select Category&lt;/label&gt;
+ &lt;select id=&quot;category&quot; required style=&quot;display:block;width:100%;padding:12px;border:1px solid #cbd5e1;border-radius:10px;background:white;font:14px system-ui;margin-bottom:12px&quot;&gt;
+  &lt;option value=&quot;&quot;&gt;Select Category&lt;/option&gt;&lt;option value=&quot;Book&quot;&gt;Book&lt;/option&gt;&lt;option value=&quot;Notes&quot;&gt;Notes&lt;/option&gt;&lt;option value=&quot;Question Bank&quot;&gt;Question Bank&lt;/option&gt;&lt;option value=&quot;Practical File&quot;&gt;Practical File&lt;/option&gt;
+ &lt;/select&gt;
+ &lt;label for=&quot;documentTitle&quot; style=&quot;display:block;font-size:14px;font-weight:700;margin:14px 0 6px&quot;&gt;Subject Name&lt;/label&gt;
+ &lt;input id=&quot;documentTitle&quot; type=&quot;text&quot; placeholder=&quot;Enter subject name&quot; required style=&quot;display:block;width:100%;padding:12px;border:1px solid #cbd5e1;border-radius:10px;font:14px system-ui;margin-bottom:12px&quot;&gt;
+ &lt;div class=&quot;drop&quot; id=&quot;drop&quot;&gt;&lt;div style=&quot;font-size:34px&quot;&gt;📄&lt;/div&gt;&lt;strong&gt;अपनी Original PDF अपलोड करें&lt;/strong&gt;&lt;small&gt;यहाँ टैप करके PDF चुनें या फाइल ड्रॉप करें&lt;/small&gt;&lt;/div&gt;
+ &lt;input id=&quot;pdf&quot; type=&quot;file&quot; accept=&quot;application/pdf,.pdf&quot;&gt;
+ &lt;div class=&quot;file&quot; id=&quot;fileInfo&quot;&gt;&lt;/div&gt;
+ &lt;button class=&quot;primary&quot; id=&quot;make&quot; disabled&gt;PDF तैयार करें और Google Drive पर Upload करें&lt;/button&gt;
+ &lt;section class=&quot;progress&quot; id=&quot;progress&quot;&gt;
+  &lt;div class=&quot;line&quot;&gt;&lt;span id=&quot;state&quot;&gt;तैयारी हो रही है…&lt;/span&gt;&lt;b id=&quot;pct&quot;&gt;0%&lt;/b&gt;&lt;/div&gt;
+  &lt;div class=&quot;track&quot;&gt;&lt;div class=&quot;bar&quot; id=&quot;bar&quot;&gt;&lt;/div&gt;&lt;/div&gt;
+  &lt;div class=&quot;muted&quot; id=&quot;detail&quot; aria-live=&quot;polite&quot;&gt;&lt;/div&gt;
+ &lt;/section&gt;
+ &lt;button class=&quot;download&quot; id=&quot;download&quot;&gt;⬇ तैयार PDF डाउनलोड करें (Optional)&lt;/button&gt;
+ &lt;div class=&quot;note&quot; id=&quot;uploadStatus&quot; style=&quot;display:none&quot;&gt;&lt;/div&gt;
+&lt;/main&gt;
+&lt;br&gt;
+&lt;br&gt;
+&lt;div class=&quot;modal&quot; id=&quot;shareModal&quot; role=&quot;dialog&quot; aria-modal=&quot;true&quot; aria-labelledby=&quot;shareTitle&quot;&gt;
+ &lt;div class=&quot;modal-card&quot;&gt;
+  &lt;h2 id=&quot;shareTitle&quot;&gt;⚠️ PDF डाउनलोड हो गई!&lt;/h2&gt;
+  &lt;p&gt;अब आप PDF को खोलकर देख सकते हैं या WhatsApp पर शेयर कर सकते हैं।&lt;/p&gt;
+  &lt;div class=&quot;modal-actions&quot;&gt;
+   &lt;button type=&quot;button&quot; class=&quot;view&quot; id=&quot;viewPdf&quot;&gt;View PDF&lt;/button&gt;
+   &lt;button type=&quot;button&quot; class=&quot;send&quot; id=&quot;sendPdf&quot;&gt;Send PDF&lt;/button&gt;
+  &lt;/div&gt;
+  &lt;p class=&quot;muted&quot; style=&quot;margin-top:12px&quot;&gt;Send PDF दबाएँ → Share सूची में WhatsApp चुनें → &lt;b&gt;+91 97958 10987&lt;/b&gt; की चैट चुनकर Send करें। PDF शेयर में अटैच रहेगी।&lt;/p&gt;
+  &lt;button type=&quot;button&quot; id=&quot;closeModal&quot; style=&quot;background:#f1f5f9;color:#334155;margin-top:12px&quot;&gt;बंद करें&lt;/button&gt;
+ &lt;/div&gt;
+&lt;/div&gt;
+&lt;script src=&quot;https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js&quot;&gt;&lt;/script&gt;
+&lt;script src=&quot;https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js&quot;&gt;&lt;/script&gt;
+&lt;script&gt;
+const IMAGE_URLS = {
+ cover:&quot;https://anubhavfinance.wordpress.com/wp-content/uploads/2026/12/img-20260908-wa0001.jpg&quot;,
+ endings:[
+  &quot;https://anubhavfinance.wordpress.com/wp-content/uploads/2026/12/img-20260908-wa0000.jpg&quot;,
+  &quot;https://anubhavfinance.wordpress.com/wp-content/uploads/2026/12/img-20260908-wa0003.jpg&quot;,
+  &quot;https://anubhavfinance.wordpress.com/wp-content/uploads/2026/12/img-20260908-wa0002.jpg&quot;,
+  &quot;https://anubhavfinance.wordpress.com/wp-content/uploads/2026/08/786890864_1387400120007383_7349684784726342300_n1173810816843155702.jpg&quot;
+ ],
+ logo:&quot;https://anubhavfinance.wordpress.com/wp-content/uploads/2026/12/file_000000006f848211bd9b931f0be06ee8.png&quot;
+};
+const $=id=&gt;document.getElementById(id);let chosen=null,outputUrl=null,outputName=&quot;Diploma_Engineers_Final.pdf&quot;,finalPdfBlob=null,studentName=&quot;Student&quot;,studentUid=&quot;&quot;;
+window.addEventListener(&quot;message&quot;,e=&gt;{if(e.data?.type===&quot;DE_EARNING_STUDENT&quot;){studentName=String(e.data.name||&quot;Student&quot;);studentUid=String(e.data.uid||&quot;&quot;);}});
+try{window.parent.postMessage({type:&quot;DE_EARNING_READY&quot;},&quot;*&quot;)}catch(e){}
+function progress(n,s,d){$(&quot;bar&quot;).style.width=n+&quot;%&quot;;$(&quot;pct&quot;).textContent=Math.round(n)+&quot;%&quot;;$(&quot;state&quot;).textContent=s;$(&quot;detail&quot;).textContent=d||&quot;&quot;}
+function setFile(f){if(!f)return;if(f.type!==&quot;application/pdf&quot;&amp;&amp;!f.name.toLowerCase().endsWith(&quot;.pdf&quot;)){alert(&quot;कृपया PDF फाइल चुनें।&quot;);return}chosen=f;$(&quot;fileInfo&quot;).style.display=&quot;block&quot;;$(&quot;fileInfo&quot;).textContent=&quot;Selected: &quot;+f.name+&quot; · &quot;+(f.size/1048576).toFixed(1)+&quot; MB&quot;;$(&quot;make&quot;).disabled=false;$(&quot;download&quot;).style.display=&quot;none&quot;;if(outputUrl){URL.revokeObjectURL(outputUrl);outputUrl=null}}
+$(&quot;drop&quot;).onclick=()=&gt;$(&quot;pdf&quot;).click();$(&quot;drop&quot;).addEventListener(&quot;keydown&quot;,e=&gt;{if(e.key===&quot;Enter&quot;||e.key===&quot; &quot;)$(&quot;pdf&quot;).click()});
+$(&quot;pdf&quot;).onchange=e=&gt;setFile(e.target.files[0]);
+[&quot;dragover&quot;,&quot;dragenter&quot;].forEach(t=&gt;$(&quot;drop&quot;).addEventListener(t,e=&gt;{e.preventDefault();$(&quot;drop&quot;).style.background=&quot;#eff6ff&quot;}));
+[&quot;dragleave&quot;,&quot;drop&quot;].forEach(t=&gt;$(&quot;drop&quot;).addEventListener(t,e=&gt;{e.preventDefault();$(&quot;drop&quot;).style.background=&quot;#f8fbff&quot;}));
+$(&quot;drop&quot;).addEventListener(&quot;drop&quot;,e=&gt;setFile(e.dataTransfer.files[0]));
+function proxyUrl(url,proxy,output=&quot;png&quot;){
+ const u=new URL(url);
+ const hostPath=u.host+u.pathname+u.search;
+ return proxy+encodeURIComponent(hostPath)+&quot;&amp;output=&quot;+output;
+}
+async function normalizeImage(bytes,type){
+ // pdf-lib supports PNG/JPEG only. Convert WebP/GIF/other browser-decodable formats to PNG.
+ const blob=new Blob([bytes],{type:type||&quot;application/octet-stream&quot;});
+ if((type||&quot;&quot;).toLowerCase().includes(&quot;png&quot;))return {bytes,type:&quot;image/png&quot;};
+ if((type||&quot;&quot;).toLowerCase().includes(&quot;jpeg&quot;)||(type||&quot;&quot;).toLowerCase().includes(&quot;jpg&quot;))return {bytes,type:&quot;image/jpeg&quot;};
+ let bitmap;
+ try{bitmap=await createImageBitmap(blob)}catch(e){throw new Error(&quot;Image format decode नहीं हुआ: &quot;+(type||&quot;unknown&quot;))}
+ const canvas=document.createElement(&quot;canvas&quot;);canvas.width=bitmap.width;canvas.height=bitmap.height;
+ const ctx=canvas.getContext(&quot;2d&quot;);ctx.drawImage(bitmap,0,0);bitmap.close?.();
+ const png=await new Promise((resolve,reject)=&gt;canvas.toBlob(b=&gt;b?resolve(b):reject(new Error(&quot;Image convert नहीं हुई&quot;)),&quot;image/png&quot;));
+ canvas.width=canvas.height=1;
+ return {bytes:new Uint8Array(await png.arrayBuffer()),type:&quot;image/png&quot;};
+}
+async function fetchImage(url,label){
+ const candidates=[
+  proxyUrl(url,&quot;https://images.weserv.nl/?url=&quot;,&quot;png&quot;),
+  proxyUrl(url,&quot;https://wsrv.nl/?url=&quot;,&quot;png&quot;),
+  &quot;https://images.weserv.nl/?url=&quot;+encodeURIComponent(url)+&quot;&amp;output=png&quot;,
+  url
+ ];
+ let errors=[];
+ for(const candidate of candidates){
+  try{
+   const res=await fetch(candidate,{mode:&quot;cors&quot;,cache:&quot;no-store&quot;});
+   if(!res.ok)throw new Error(&quot;HTTP &quot;+res.status);
+   const type=(res.headers.get(&quot;content-type&quot;)||&quot;&quot;).split(&quot;;&quot;)[0].toLowerCase();
+   if(!type.startsWith(&quot;image/&quot;))throw new Error(&quot;Image के बजाय &quot;+(type||&quot;unknown response&quot;)+&quot; मिली&quot;);
+   const raw=new Uint8Array(await res.arrayBuffer());
+   if(!raw.length)throw new Error(&quot;खाली image response&quot;);
+   return await normalizeImage(raw,type);
+  }catch(e){errors.push(e.message||String(e))}
+ }
+ throw new Error(label+&quot; लोड नहीं हुई। Image URL गलत/हटाई गई हो सकती है या image host ने access रोका है। कोशिशें: &quot;+errors.join(&quot; | &quot;));
+}
+async function embedFetched(doc,item){if(item.type.includes(&quot;png&quot;))return doc.embedPng(item.bytes);if(item.type.includes(&quot;jpeg&quot;)||item.type.includes(&quot;jpg&quot;))return doc.embedJpg(item.bytes);throw new Error(&quot;Unsupported image format: &quot;+item.type)}
+function watermark(page,logo,font){
+ const {width,height}=page.getSize();
+ const maxW=width*.48,maxH=height*.30;
+ const scale=Math.min(maxW/logo.width,maxH/logo.height);
+ const w=logo.width*scale,h=logo.height*scale;
+ // Center logo watermark, deliberately visible but translucent.
+ page.drawImage(logo,{x:(width-w)/2,y:(height-h)/2,width:w,height:h,opacity:0.20});
+ const label=&quot;Uploaded by_&quot;+studentName;
+ const size=Math.max(8,Math.min(10,width/60));
+ const y=9;
+ page.drawRectangle({x:0,y:0,width:width,height:25,color:PDFLib.rgb(1,1,1),opacity:0.82,borderWidth:0});
+ page.drawText(label,{x:16,y:y+2,size,font,color:PDFLib.rgb(.08,.12,.20),maxWidth:width-32});
+}
+async function imagePage(doc,item,logo,font){const img=await embedFetched(doc,item);const page=doc.addPage([595.28,841.89]);const W=page.getWidth(),H=page.getHeight();const scale=Math.min(W/img.width,H/img.height);const w=img.width*scale,h=img.height*scale;page.drawImage(img,{x:(W-w)/2,y:(H-h)/2,width:w,height:h});watermark(page,logo,font)}
+const CHUNK_SIZE=3*1024*1024;
+const MAX_DRIVE_SIZE=5*1024*1024*1024;
+function updateYearSemester(){
+ const y=$(&quot;year&quot;).value;
+ const allowed={&quot;First Year&quot;:[&quot;1&quot;,&quot;2&quot;],&quot;Second Year&quot;:[&quot;3&quot;,&quot;4&quot;],&quot;Third Year&quot;:[&quot;5&quot;,&quot;6&quot;]}[y]||[];
+ [...$(&quot;semester&quot;).options].forEach(o=&gt;{if(!o.value)return;o.hidden=!allowed.includes(o.value);o.disabled=!allowed.includes(o.value)});
+ if(!allowed.includes($(&quot;semester&quot;).value))$(&quot;semester&quot;).value=&quot;&quot;;
+}
+$(&quot;year&quot;).addEventListener(&quot;change&quot;,updateYearSemester);updateYearSemester();
+function showUploadStatus(msg,ok=false){const el=$(&quot;uploadStatus&quot;);el.style.display=&quot;block&quot;;el.style.background=ok?&quot;#e8f8ee&quot;:&quot;#fff7e9&quot;;el.style.color=ok?&quot;#147a3e&quot;:&quot;#8a5a16&quot;;el.textContent=msg}
+function setUploadProgress(percent,label,detail){
+ progress(Math.max(0,Math.min(100,percent)),label,detail);
+}
+async function createDriveSession(blob,storedName,baseName){
+ const res=await fetch(&quot;/api/upload&quot;,{method:&quot;POST&quot;,headers:{&quot;Content-Type&quot;:&quot;application/json&quot;},body:JSON.stringify({
+  fileName:storedName,size:blob.size,branch:$(&quot;branch&quot;).value,category:$(&quot;category&quot;).value,subject:$(&quot;documentTitle&quot;).value,year:$(&quot;year&quot;).value,semester:$(&quot;semester&quot;).value,title:baseName
+ })});
+ let data;try{data=await res.json()}catch(e){throw new Error(&quot;Google Drive server से invalid response मिला (HTTP &quot;+res.status+&quot;)&quot;)}
+ if(!res.ok||!data.success)throw new Error(data.message||&quot;Google Drive upload session नहीं बन सका।&quot;);
+ if(!data.uploadUrl)throw new Error(&quot;Google Drive upload session URL missing.&quot;);
+ return data.uploadUrl;
+}
+function uploadDriveChunk(uploadUrl,blob,start,end){
+ return new Promise((resolve,reject)=&gt;{
+  const xhr=new XMLHttpRequest();xhr.open(&quot;PUT&quot;,&quot;/api/upload-chunk&quot;,true);
+  xhr.setRequestHeader(&quot;Content-Type&quot;,&quot;application/octet-stream&quot;);
+  xhr.setRequestHeader(&quot;X-Upload-Url&quot;,uploadUrl);
+  xhr.setRequestHeader(&quot;X-Upload-Start&quot;,String(start));
+  xhr.setRequestHeader(&quot;X-Upload-End&quot;,String(end));
+  xhr.setRequestHeader(&quot;X-Upload-Total&quot;,String(blob.size));
+  xhr.upload.onprogress=e=&gt;{if(e.lengthComputable){
+   const sent=start+e.loaded;const pct=80+(sent/blob.size)*20;
+   setUploadProgress(pct,&quot;Google Drive पर Upload हो रही है…&quot;,`${(sent/1048576).toFixed(2)} / ${(blob.size/1048576).toFixed(2)} MB`);
+  }};
+  xhr.onload=()=&gt;{
+   let data;try{data=JSON.parse(xhr.responseText)}catch(e){reject(new Error(&quot;Upload server का response पढ़ा नहीं जा सका (HTTP &quot;+xhr.status+&quot;)&quot;));return}
+   if(xhr.status&lt;200||xhr.status&gt;=300||!data.success){reject(new Error(data.message||&quot;Google Drive chunk upload failed.&quot;));return}
+   resolve(data);
+  };
+  xhr.onerror=()=&gt;reject(new Error(&quot;Upload server से network connection failed.&quot;));
+  xhr.ontimeout=()=&gt;reject(new Error(&quot;Upload timeout. कृपया दोबारा कोशिश करें.&quot;));
+  xhr.timeout=120000;xhr.send(blob.slice(start,end+1));
+ });
+}
+async function uploadFinalPdfToDrive(blob){
+ const subject=$(&quot;documentTitle&quot;).value.trim();
+ const cleanPart=value=&gt;String(value).trim().replace(/\s+/g,&quot;_&quot;).replace(/[^\w@.-]/g,&quot;_&quot;).replace(/_+/g,&quot;_&quot;);
+ const category=$(&quot;category&quot;).value;
+ const semester=&quot;Sem&quot;+$(&quot;semester&quot;).value;
+ const baseName=[subject,category,semester,&quot;by_&quot;+studentName].join(&quot;_&quot;);
+ const storedName=[cleanPart(subject),cleanPart(category),cleanPart(semester),&quot;by_&quot;+cleanPart(studentName)].join(&quot;_&quot;)+&quot;.pdf&quot;;
+ if(blob.size&lt;=0||blob.size&gt;MAX_DRIVE_SIZE)throw new Error(&quot;तैयार PDF 5 GB upload limit के बाहर है।&quot;);
+ setUploadProgress(80,&quot;Google Drive upload session बन रही है…&quot;,&quot;तैयार PDF Google Drive पर भेजी जा रही है।&quot;);
+ const uploadUrl=await createDriveSession(blob,storedName,baseName);
+ let offset=0,completed=false;
+ while(offset&lt;blob.size){
+  const end=Math.min(offset+CHUNK_SIZE,blob.size)-1;
+  const result=await uploadDriveChunk(uploadUrl,blob,offset,end);
+  if(result.completed){completed=true;offset=blob.size;break}
+  offset=end+1;
+ }
+ if(!completed)throw new Error(&quot;Google Drive ने upload completion confirm नहीं किया।&quot;);
+ return storedName;
+}
+$(&quot;make&quot;).onclick=async()=&gt;{
+ if(!chosen)return;
+ if(!window.PDFLib){alert(&quot;PDF library लोड नहीं हुई। Internet जाँचें और reload करें।&quot;);return}
+ if(!$(&quot;branch&quot;).value||!$(&quot;year&quot;).value||!$(&quot;semester&quot;).value||!$(&quot;category&quot;).value||!$(&quot;documentTitle&quot;).value.trim()){alert(&quot;कृपया Branch, Year, Semester, Category और Subject Name भरें।&quot;);return}
+ $(&quot;make&quot;).disabled=true;$(&quot;download&quot;).style.display=&quot;none&quot;;$(&quot;progress&quot;).style.display=&quot;block&quot;;$(&quot;uploadStatus&quot;).style.display=&quot;none&quot;;
+ try{
+  progress(2,&quot;Images डाउनलोड हो रही हैं…&quot;,&quot;Cover, 4 ending images और logo लोड किए जा रहे हैं।&quot;);
+  const all=[IMAGE_URLS.cover,...IMAGE_URLS.endings,IMAGE_URLS.logo],labels=[&quot;Cover image&quot;,&quot;Ending image 1&quot;,&quot;Ending image 2&quot;,&quot;Ending image 3&quot;,&quot;Ending image 4&quot;,&quot;Logo&quot;],assets=[];
+  for(let i=0;i&lt;all.length;i++){assets.push(await fetchImage(all[i],labels[i]));progress(3+(i+1)/all.length*17,&quot;Images लोड हो रही हैं…&quot;,`${i+1}/6 images loaded`)}
+  if(!window.pdfjsLib)throw new Error(&quot;PDF compression library load नहीं हुई। Internet जाँचें और reload करें।&quot;);
+  pdfjsLib.GlobalWorkerOptions.workerSrc=&quot;https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js&quot;;
+  progress(22,&quot;Original PDF पढ़ी जा रही है…&quot;,&quot;PDF pages पर watermark/footer जोड़े जा रहे हैं।&quot;);
+  const loading=pdfjsLib.getDocument({data:new Uint8Array(await chosen.arrayBuffer()),useWorkerFetch:true,isEvalSupported:false});
+  const pdf=await loading.promise;const TARGET=22*1024*1024;
+  const levels=[{scale:1.35,q:.68},{scale:1.15,q:.58},{scale:1,q:.48},{scale:.82,q:.38},{scale:.68,q:.30},{scale:.55,q:.24}];
+  let finalBytes=null;
+  for(let level=0;level&lt;levels.length;level++){
+   const cfg=levels[level],out=await PDFLib.PDFDocument.create(),logo=await embedFetched(out,assets[5]),font=await out.embedFont(PDFLib.StandardFonts.Helvetica);
+   await imagePage(out,assets[0],logo,font);
+   for(let i=1;i&lt;=pdf.numPages;i++){
+    const page=await pdf.getPage(i),viewport=page.getViewport({scale:cfg.scale}),canvas=document.createElement(&quot;canvas&quot;);
+    canvas.width=Math.max(1,Math.ceil(viewport.width));canvas.height=Math.max(1,Math.ceil(viewport.height));
+    const ctx=canvas.getContext(&quot;2d&quot;,{alpha:false});ctx.fillStyle=&quot;#fff&quot;;ctx.fillRect(0,0,canvas.width,canvas.height);
+    await page.render({canvasContext:ctx,viewport,background:&quot;#ffffff&quot;}).promise;
+    const jpg=await new Promise(resolve=&gt;canvas.toBlob(resolve,&quot;image/jpeg&quot;,cfg.q));if(!jpg)throw new Error(&quot;PDF page image encode नहीं हो सकी।&quot;);
+    const embedded=await out.embedJpg(new Uint8Array(await jpg.arrayBuffer())),originalViewport=page.getViewport({scale:1});
+    const outPage=out.addPage([originalViewport.width,originalViewport.height]);
+    outPage.drawImage(embedded,{x:0,y:0,width:originalViewport.width,height:originalViewport.height});watermark(outPage,logo,font);
+    canvas.width=1;canvas.height=1;
+    progress(25+(i/pdf.numPages)*50,&quot;PDF तैयार हो रही है…&quot;,`Quality ${level+1}/${levels.length} · Page ${i}/${pdf.numPages}`);
+    if(i%3===0)await new Promise(r=&gt;setTimeout(r,0));
+   }
+   for(let i=0;i&lt;4;i++){progress(77+i*.5,`Ending image ${i+1}/4 जोड़ी जा रही है…`,&quot;&quot;);await imagePage(out,assets[i+1],logo,font)}
+   const candidate=await out.save({useObjectStreams:true});
+   if(candidate.length&lt;TARGET){finalBytes=candidate;break}
+   progress(79,&quot;PDF को compress किया जा रहा है…&quot;,`अभी ${(candidate.length/1048576).toFixed(1)} MB है; अगला quality level आजमाया जा रहा है।`);
+  }
+  if(!finalBytes)throw new Error(&quot;PDF को 22 MB से कम नहीं किया जा सका। छोटी PDF या PC पर कोशिश करें।&quot;);
+  finalPdfBlob=new Blob([finalBytes],{type:&quot;application/pdf&quot;});
+  if(outputUrl)URL.revokeObjectURL(outputUrl);outputUrl=URL.createObjectURL(finalPdfBlob);
+  $(&quot;download&quot;).style.display=&quot;block&quot;;
+  progress(80,&quot;PDF तैयार! अब Google Drive पर upload हो रही है…&quot;,`Final PDF: ${(finalBytes.length/1048576).toFixed(2)} MB`);
+  const driveName=await uploadFinalPdfToDrive(finalPdfBlob);
+  try{window.parent.postMessage({type:&quot;DE_EARNING_PDF_UPLOADED&quot;,uid:studentUid,studentName,branch:$(&quot;branch&quot;).value,year:$(&quot;year&quot;).value,semester:$(&quot;semester&quot;).value,category:$(&quot;category&quot;).value,subject:$(&quot;documentTitle&quot;).value.trim(),fileName:driveName,pages:pdf.numPages,earnedAmount:Math.floor(pdf.numPages/5),uploadedAt:Date.now()},&quot;*&quot;);}catch(postErr){console.warn(&quot;Earning record notification failed&quot;,postErr);}
+  outputName=driveName;
+  progress(100,&quot;Google Drive Upload सफल!&quot;,`File: ${driveName} · Size: ${(finalBytes.length/1048576).toFixed(2)} MB`);
+  showUploadStatus(&quot;सफलतापूर्वक Google Drive पर upload हो गई। File: &quot;+driveName,true);
+ }catch(e){
+  console.error(e);let m=e.message||String(e);if(/memory|allocation|heap/i.test(m))m=&quot;इस डिवाइस में पर्याप्त RAM नहीं है। छोटी PDF या PC पर कोशिश करें।&quot;;
+  progress(0,&quot;काम पूरा नहीं हो सका&quot;,m);showUploadStatus(m,false);alert(m);
+ }finally{$(&quot;make&quot;).disabled=false}
+};
+$(&quot;download&quot;).onclick=()=&gt;{
+ if(!outputUrl||!finalPdfBlob)return;
+ const a=document.createElement(&quot;a&quot;);a.href=outputUrl;a.download=outputName;
+ a.style.display=&quot;none&quot;;document.body.appendChild(a);a.click();a.remove();
+ // Show the warning/actions card immediately after triggering the download.
+ $(&quot;shareModal&quot;).style.display=&quot;flex&quot;;
+};
+$(&quot;closeModal&quot;).onclick=()=&gt;$(&quot;shareModal&quot;).style.display=&quot;none&quot;;
+$(&quot;shareModal&quot;).addEventListener(&quot;click&quot;,e=&gt;{if(e.target===$(&quot;shareModal&quot;))$(&quot;shareModal&quot;).style.display=&quot;none&quot;});
+$(&quot;viewPdf&quot;).onclick=()=&gt;{
+ if(!outputUrl)return;
+ const w=window.open(outputUrl,&quot;_blank&quot;);
+ if(!w)alert(&quot;PDF देखने के लिए browser में Pop-ups की अनुमति दें या डाउनलोड की गई PDF खोलें।&quot;);
+};
+$(&quot;sendPdf&quot;).onclick=async()=&gt;{
+ if(!finalPdfBlob)return;
+ const file=new File([finalPdfBlob],outputName,{type:&quot;application/pdf&quot;,lastModified:Date.now()});
+ const shareData={files:[file],title:&quot;Diploma Engineers PDF&quot;,text:&quot;Diploma Engineers PDF — कृपया प्राप्त PDF देखें।&quot;};
+ try{
+  // File sharing must be invoked directly from this button tap so Android/iOS can open the native share sheet.
+  if(typeof navigator.share===&quot;function&quot;){
+   if(typeof navigator.canShare===&quot;function&quot; &amp;&amp; !navigator.canShare(shareData)){
+    alert(&quot;इस browser में PDF file sharing समर्थित नहीं है। कृपया Chrome के नवीनतम version में खोलें।&quot;);
+    return;
+   }
+   await navigator.share(shareData);
+  }else{
+   alert(&quot;इस browser में PDF Share समर्थित नहीं है। कृपया इस HTML को Android Chrome में खोलें और फिर Send PDF दबाएँ।&quot;);
+  }
+ }catch(err){
+  if(err &amp;&amp; err.name!==&quot;AbortError&quot;){
+   console.error(&quot;PDF share failed:&quot;,err);
+   alert(&quot;PDF शेयर नहीं हो सकी। कृपया Chrome में दोबारा कोशिश करें।&quot;);
+  }
+ }
+};
+window.addEventListener(&quot;beforeunload&quot;,()=&gt;{if(outputUrl)URL.revokeObjectURL(outputUrl)});
+&lt;/script&gt;&lt;/body&gt;&lt;/html&gt;" ></iframe>
 </div>
 <!-- HOME PAGE -->
 <div class="page active-page" id="homePage">
@@ -4119,6 +4472,31 @@ body:not(.de-special-user) .feedback-admin-actions{display:none!important}
 <!-- Content is rendered by showLegalDocument() -->
 </div>
 </div>
+</div>
+<!-- EARNING SUMMARY / PROFILE OVERLAYS -->
+<div class="de-earning-overlay" id="deEarningSummaryOverlay" aria-hidden="true">
+ <section class="de-earning-sheet">
+  <button class="de-earning-close" onclick="closeDEEarningOverlays()" aria-label="Close"><i class="fas fa-xmark"></i></button>
+  <h2><i class="fas fa-wallet"></i> My Earnings</h2>
+  <div class="de-earning-total"><small>Approved earnings</small><strong id="deEarningTotal">₹0</strong><span id="deEarningBreakdown">Pending ₹0 · Rejected ₹0</span></div>
+  <div id="deEarningSubmissionList" class="de-earning-list"><p>Loading submissions…</p></div>
+ </section>
+</div>
+<div class="de-earning-overlay" id="deEarningProfileOverlay" aria-hidden="true">
+ <section class="de-earning-sheet">
+  <button class="de-earning-close" onclick="closeDEEarningOverlays()" aria-label="Close"><i class="fas fa-xmark"></i></button>
+  <h2>Student Profile</h2>
+  <div class="de-earning-profile-head"><img id="deEarningProfileImage" src="" alt="Student profile"><strong id="deEarningProfileName">Student</strong></div>
+  <label class="de-earning-label" for="deEarningUpi">UPI ID (आप स्वयं भरें)</label>
+  <input id="deEarningUpi" class="de-earning-input" placeholder="example@upi" autocomplete="off">
+  <button class="de-earning-save" onclick="saveDEEarningUPI()">Save UPI ID</button>
+  <div class="de-earning-filter" id="deEarningStatusFilters">
+   <button class="active" data-status="all" onclick="filterDEEarningSubmissions('all')">All</button>
+   <button data-status="verified" onclick="filterDEEarningSubmissions('verified')">Verified</button>
+   <button data-status="rejected" onclick="filterDEEarningSubmissions('rejected')">Rejected</button>
+  </div>
+  <div id="deEarningProfileSubmissionList" class="de-earning-list"></div>
+ </section>
 </div>
 <!-- BOTTOM NAVIGATION BAR -->
 <div class="bottom-nav">
@@ -12928,5 +13306,131 @@ body.de-auth-pending{overflow:hidden!important}
  setInterval(scheduleSync,700);
 })();
 </script>
+
+<style id="de-earning-page-style">
+#earningPage{padding:0!important;margin:0!important;width:100%!important;max-width:none!important;height:calc(100dvh - 56px)!important;min-height:calc(100vh - 56px)!important;overflow:hidden!important;background:#f7f9fc!important;}
+#earningPage.active-page{display:block!important;}
+#deEarningPdfMakerFrame{display:block;width:100%;height:100%;min-height:calc(100vh - 56px);border:0;margin:0;padding:0;background:#f7f9fc;}
+.navbar.earning-mode .nav-left{width:100%;justify-content:flex-start;}
+.navbar.earning-mode #menuToggleBtn,.navbar.earning-mode #headerBellBtn,.navbar.earning-mode .header-bell-wrap{display:none!important;}
+.navbar.earning-mode #headerBackBtn{display:flex!important;}
+#app.earning-active{padding-bottom:0!important;}
+body:has(#earningPage.active-page) .bottom-nav{display:none!important;}
+@media(max-width:560px){#earningPage{height:calc(100dvh - 54px)!important;min-height:calc(100vh - 54px)!important;}#deEarningPdfMakerFrame{min-height:calc(100vh - 54px);}}
+</style>
+<script id="de-earning-page-header-mode">
+(function(){
+  function syncEarningMode(){
+    var earning=!!document.querySelector('#earningPage.active-page');
+    var nav=document.querySelector('#app > .navbar');
+    var app=document.getElementById('app');
+    if(nav)nav.classList.toggle('earning-mode',earning);
+    if(app)app.classList.toggle('earning-active',earning);
+  }
+  var app=document.getElementById('app');
+  if(app){
+    new MutationObserver(syncEarningMode).observe(app,{subtree:true,attributes:true,attributeFilter:['class']});
+  }
+  document.addEventListener('DOMContentLoaded',syncEarningMode);
+  syncEarningMode();
+})();
+</script>
+
+
+<style id="de-student-earning-ui">
+.earning-header-actions{display:none;align-items:center;gap:12px}
+.navbar.earning-mode .nav-right-box{display:flex!important;margin-left:auto!important;gap:12px!important}
+.navbar.earning-mode .nav-right-box>*:not(#earningHeaderActions){display:none!important}
+.navbar.earning-mode #earningHeaderActions{display:flex!important}
+.navbar.earning-mode .nav-left{width:auto!important;flex:1}
+.earning-header-btn{width:38px;height:38px;border:0;border-radius:50%;display:grid;place-items:center;font-size:18px;cursor:pointer}
+.earning-money-btn{background:#fff7df;color:#b77900}.earning-profile-btn{background:#eef4ff;color:#2563eb;overflow:hidden}
+.de-earning-overlay{display:none;position:fixed;inset:0;z-index:2147482000;background:#0f172a88;align-items:flex-end;justify-content:center;padding:12px}
+.de-earning-overlay.show{display:flex}
+.de-earning-sheet{position:relative;width:min(100%,560px);max-height:88dvh;overflow:auto;background:#fff;border-radius:24px;padding:22px 18px 26px;box-shadow:0 20px 60px #0003}
+.de-earning-sheet h2{font-size:20px;font-weight:900;margin:0 42px 18px 0;color:#15233b}
+.de-earning-close{position:absolute;right:14px;top:14px;width:36px;height:36px;border:0;border-radius:50%;background:#f1f5f9;font-size:17px}
+.de-earning-total{padding:18px;border-radius:17px;background:linear-gradient(135deg,#1d4ed8,#3b82f6);color:#fff;display:flex;flex-direction:column;gap:5px}
+.de-earning-total small{opacity:.85}.de-earning-total strong{font-size:34px}.de-earning-total span{font-size:12px;opacity:.9}
+.de-earning-list{display:grid;gap:10px;margin-top:15px}
+.de-earning-item{padding:13px;border:1px solid #e2e8f0;border-radius:14px;background:#fff}
+.de-earning-item-head{display:flex;justify-content:space-between;gap:10px;font-size:13px;font-weight:800}
+.de-earning-item p{margin:6px 0 0;color:#64748b;font-size:12px}
+.de-earning-status{font-size:10px;font-weight:900;text-transform:uppercase;border-radius:30px;padding:4px 8px;background:#fef3c7;color:#92400e;white-space:nowrap}
+.de-earning-status.verified{background:#dcfce7;color:#166534}.de-earning-status.rejected{background:#fee2e2;color:#991b1b}
+.de-earning-profile-head{display:flex;align-items:center;gap:13px;margin:6px 0 20px}
+.de-earning-profile-head img{width:58px;height:58px;border-radius:50%;object-fit:cover;background:#eff6ff}
+.de-earning-profile-head strong{font-size:18px}
+.de-earning-label{font-size:12px;font-weight:800;display:block;margin-bottom:7px}
+.de-earning-input{width:100%;padding:13px;border:1px solid #cbd5e1;border-radius:12px;font-size:14px}
+.de-earning-save{width:100%;border:0;border-radius:12px;background:#2563eb;color:#fff;padding:13px;margin-top:10px;font-weight:800}
+.de-earning-filter{display:flex;gap:8px;overflow-x:auto;margin-top:20px;padding-bottom:5px}
+.de-earning-filter button{flex:0 0 auto;border:1px solid #dbe3ef;border-radius:30px;background:#f8fafc;padding:9px 18px;font-weight:800;color:#475569}
+.de-earning-filter button.active{background:#2563eb;color:#fff;border-color:#2563eb}
+.de-earning-empty{padding:22px;text-align:center;color:#64748b;font-size:13px}
+body:has(#earningPage.active-page) .bottom-nav{display:none!important}
+</style>
+<script type="module" id="de-student-earning-firebase">
+import {getApps,initializeApp} from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
+import {getAuth,onAuthStateChanged} from "https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js";
+import {getDatabase,ref,get,set,update,onValue,push} from "https://www.gstatic.com/firebasejs/10.8.0/firebase-database.js";
+const cfg={apiKey:"AIzaSyCxe9H7zSxJQzgM8bN_UAdOnDHr5myH6CQ",authDomain:"diploma-app-9a378.firebaseapp.com",databaseURL:"https://diploma-app-9a378-default-rtdb.firebaseio.com",projectId:"diploma-app-9a378",storageBucket:"diploma-app-9a378.firebasestorage.app",messagingSenderId:"160233059797",appId:"1:160233059797:web:be38130ed64f8bd0afb95c"};
+const app=getApps().find(a=>a.options?.projectId===cfg.projectId)||initializeApp(cfg,"deEarningUi");
+const auth=getAuth(app),db=getDatabase(app);
+let uid="",profile={},submissions={},activeFilter="all";
+const $=id=>document.getElementById(id);
+const safe=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+function sendIdentity(){const f=$("deEarningPdfMakerFrame");if(f?.contentWindow&&uid)f.contentWindow.postMessage({type:"DE_EARNING_STUDENT",uid,name:profile.name||auth.currentUser?.displayName||"Student"},"*");}
+window.addEventListener("message",async e=>{
+ if(e.data?.type==="DE_EARNING_READY"){sendIdentity();return;}
+ if(e.data?.type!=="DE_EARNING_PDF_UPLOADED"||!uid||e.data.uid!==uid)return;
+ const d=e.data;if(!d.fileName||!Number(d.pages))return;
+ const key=push(ref(db,`earningSubmissions/${uid}`)).key;
+ const record={...d,uid,status:"pending",rejectionMessage:"",createdAt:Date.now(),id:key};
+ try{await set(ref(db,`earningSubmissions/${uid}/${key}`),record);alert("PDF Google Drive पर upload हो गई है। Admin approval के बाद earning जोड़ी जाएगी.");}
+ catch(err){console.error(err);alert("PDF Drive पर upload हुई, लेकिन earning record Firebase में save नहीं हो सका। कृपया admin से संपर्क करें।");}
+});
+onAuthStateChanged(auth,async user=>{
+ uid=user?.uid||"";if(!uid)return;
+ const snap=await get(ref(db,`users/${uid}`));profile=snap.val()||{};
+ $("deEarningProfileName").textContent=profile.name||user.displayName||"Student";
+ $("deEarningProfileImage").src=profile.profilePic||user.photoURL||"";
+ $("deEarningUpi").value=profile.upiId||"";
+ sendIdentity();
+ onValue(ref(db,`users/${uid}`),s=>{profile=s.val()||{};$("deEarningProfileName").textContent=profile.name||user.displayName||"Student";$("deEarningProfileImage").src=profile.profilePic||user.photoURL||"";$("deEarningUpi").value=profile.upiId||"";sendIdentity();});
+ const isAdmin=uid==="0wUQgXKdvCTbCBOo369OL2r9dj23";
+ window.__deEarningAdmin=isAdmin;
+ onValue(ref(db,isAdmin?"earningSubmissions":`earningSubmissions/${uid}`),s=>{
+   const raw=s.val()||{};
+   if(isAdmin){submissions={};Object.entries(raw).forEach(([student,items])=>Object.entries(items||{}).forEach(([id,x])=>{submissions[id]={...x,id:x.id||id,uid:x.uid||student};}));}
+   else submissions=raw;
+   renderLists();
+ });
+});
+function itemHtml(x){
+ const st=String(x.status||"pending").toLowerCase(),amount=Number(x.earnedAmount||Math.floor(Number(x.pages||0)/5));
+ return `<article class="de-earning-item"><div class="de-earning-item-head"><span>${safe(x.subject||x.fileName||"PDF")}</span><span class="de-earning-status ${st}">${safe(st)}</span></div><p>${safe(x.branch||"")} · Sem ${safe(x.semester||"—")} · ${Number(x.pages||0)} uploaded pages</p><p>Potential earning: ₹${amount} ${st==="verified"?"· Approved":""}</p>${st==="rejected"?`<p style="color:#b91c1c;font-weight:700">Reason: ${safe(x.rejectionMessage||"Admin ने PDF reject की है।")}</p>`:""}${window.__deEarningAdmin?`<div style="display:flex;gap:8px;margin-top:10px"><button onclick="adminDEEarningStatus('${safe(x.uid)}','${safe(x.id)}','verified')" style="flex:1;background:#16a34a;color:white;border:0;border-radius:9px;padding:9px">Verify</button><button onclick="adminDEEarningReject('${safe(x.uid)}','${safe(x.id)}')" style="flex:1;background:#dc2626;color:white;border:0;border-radius:9px;padding:9px">Reject</button></div>`:""}</article>`;
+}
+function renderLists(){
+ const vals=Object.values(submissions||{}).sort((a,b)=>Number(b.uploadedAt||0)-Number(a.uploadedAt||0));
+ const verified=vals.filter(x=>x.status==="verified").reduce((a,x)=>a+Number(x.earnedAmount||Math.floor(Number(x.pages||0)/5)),0);
+ const pending=vals.filter(x=>(x.status||"pending")==="pending").reduce((a,x)=>a+Number(x.earnedAmount||Math.floor(Number(x.pages||0)/5)),0);
+ const rejected=vals.filter(x=>x.status==="rejected").reduce((a,x)=>a+Number(x.earnedAmount||Math.floor(Number(x.pages||0)/5)),0);
+ $("deEarningTotal").textContent="₹"+verified;$("deEarningBreakdown").textContent=`Pending ₹${pending} · Rejected ₹${rejected}`;
+ const html=vals.length?vals.map(itemHtml).join(""):'<div class="de-earning-empty">अभी कोई PDF submission नहीं है।</div>';
+ $("deEarningSubmissionList").innerHTML=html;
+ const filtered=activeFilter==="all"?vals:vals.filter(x=>x.status===activeFilter);
+ $("deEarningProfileSubmissionList").innerHTML=filtered.length?filtered.map(itemHtml).join(""):'<div class="de-earning-empty">इस category में कोई PDF नहीं है।</div>';
+}
+window.openDEStudentEarnings=()=>{$("deEarningSummaryOverlay").classList.add("show");$("deEarningSummaryOverlay").setAttribute("aria-hidden","false");};
+window.openDEStudentEarningProfile=()=>{$("deEarningProfileOverlay").classList.add("show");$("deEarningProfileOverlay").setAttribute("aria-hidden","false");};
+window.closeDEEarningOverlays=()=>document.querySelectorAll(".de-earning-overlay").forEach(x=>{x.classList.remove("show");x.setAttribute("aria-hidden","true");});
+window.saveDEEarningUPI=async()=>{const v=$("deEarningUpi").value.trim();if(v&&!/^[\w.-]+@[\w.-]+$/.test(v)){alert("Valid UPI ID भरें।");return;}try{await update(ref(db,`users/${uid}`),{upiId:v});alert("UPI ID save हो गई।");}catch(e){alert("UPI ID save नहीं हुई: "+e.message);}};
+window.filterDEEarningSubmissions=(v)=>{activeFilter=v;document.querySelectorAll("#deEarningStatusFilters button").forEach(b=>b.classList.toggle("active",b.dataset.status===v));renderLists();};
+window.__deEarningAdmin=false;
+window.adminDEEarningStatus=async(student,id,status)=>{if(!window.__deEarningAdmin)return;await update(ref(db,`earningSubmissions/${student}/${id}`),{status,verifiedAt:Date.now(),rejectionMessage:""});};
+window.adminDEEarningReject=async(student,id)=>{if(!window.__deEarningAdmin)return;const reason=prompt("Rejection reason लिखें:");if(!reason?.trim())return;await update(ref(db,`earningSubmissions/${student}/${id}`),{status:"rejected",rejectionMessage:reason.trim(),rejectedAt:Date.now()});};
+</script>
+
 </body>
 </html>

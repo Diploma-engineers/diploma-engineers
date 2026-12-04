@@ -1,628 +1,295 @@
 <!DOCTYPE html>
-<html lang="en">
-
+<html lang="hi">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-
-    <title>PDF Upload | Diploma Engineers</title>
-
-    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
-
-    <style>
-        * {
-            box-sizing: border-box;
-        }
-
-        body {
-            margin: 0;
-            padding: 25px 15px;
-            background: #f4f6f9;
-            font-family: 'Poppins', sans-serif;
-            color: #1d3557;
-        }
-
-        .container {
-            max-width: 650px;
-            margin: 20px auto;
-            background: #fff;
-            padding: 28px;
-            border-radius: 14px;
-            box-shadow: 0 5px 25px rgba(0,0,0,.07);
-        }
-
-        h2 {
-            text-align: center;
-            margin-top: 0;
-            margin-bottom: 8px;
-            color: #1d3557;
-        }
-
-        .subtitle {
-            text-align: center;
-            font-size: 13px;
-            color: #777;
-            margin-bottom: 25px;
-        }
-
-        label {
-            display: block;
-            font-weight: 600;
-            font-size: 14px;
-            margin-bottom: 7px;
-        }
-
-        input, select {
-            width: 100%;
-            padding: 12px;
-            border: 1px solid #ddd;
-            border-radius: 8px;
-            font-family: inherit;
-            font-size: 14px;
-            margin-bottom: 18px;
-            background: #fff;
-        }
-
-        input:focus, select:focus {
-            outline: none;
-            border-color: #ff7b00;
-        }
-
-        .file-info {
-            font-size: 12px;
-            color: #666;
-            margin-top: -12px;
-            margin-bottom: 18px;
-        }
-
-        button {
-            width: 100%;
-            padding: 14px;
-            border: none;
-            background: #ff7b00;
-            color: white;
-            border-radius: 8px;
-            font-size: 15px;
-            font-weight: 600;
-            font-family: inherit;
-            cursor: pointer;
-        }
-
-        button:disabled {
-            opacity: .6;
-            cursor: not-allowed;
-        }
-
-        .status {
-            display: none;
-            margin-top: 18px;
-            padding: 13px;
-            border-radius: 8px;
-            font-size: 13px;
-            line-height: 1.6;
-            overflow-wrap: anywhere;
-        }
-
-        .success {
-            display: block;
-            background: #e8f8ee;
-            color: #147a3e;
-        }
-
-        .error {
-            display: block;
-            background: #fff0f0;
-            color: #c62828;
-        }
-
-        .info {
-            display: block;
-            background: #eef5ff;
-            color: #1d3557;
-        }
-
-        .progress-container {
-            display: none;
-            margin-top: 20px;
-        }
-
-        .progress-top {
-            display: flex;
-            justify-content: space-between;
-            font-size: 13px;
-            margin-bottom: 8px;
-        }
-
-        .progress-bg {
-            height: 12px;
-            background: #e8e8e8;
-            border-radius: 20px;
-            overflow: hidden;
-        }
-
-        .progress-fill {
-            height: 100%;
-            width: 0%;
-            background: #ff7b00;
-            border-radius: 20px;
-            transition: width .2s;
-        }
-
-        .warning {
-            background: #fff7e9;
-            padding: 12px;
-            border-radius: 8px;
-            font-size: 12px;
-            color: #8a5a16;
-            margin-bottom: 20px;
-            line-height: 1.6;
-        }
-
-        @media(max-width:500px) {
-            .container {
-                padding: 20px;
-            }
-        }
-    </style>
-</head>
-
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#10213a">
+<title>Diploma Engineers PDF Maker & Google Drive Upload</title>
+<style>
+*{box-sizing:border-box}body{margin:0;padding:14px;background:#eef3fb;color:#172033;font-family:system-ui,-apple-system,"Segoe UI",sans-serif}
+.app{max-width:680px;margin:12px auto;background:#fff;border:1px solid #dce5f1;border-radius:20px;padding:22px;box-shadow:0 14px 40px #10213a14}
+.head{display:flex;align-items:center;gap:12px;margin-bottom:20px}.mark{width:48px;height:48px;border-radius:14px;background:#10213a;color:white;display:grid;place-items:center;font-weight:800}
+h1{font-size:clamp(21px,4vw,27px);margin:0;color:#10213a}.muted{font-size:13px;color:#64748b;margin-top:4px}
+.drop{border:2px dashed #91a7c8;background:#f8fbff;border-radius:15px;padding:28px 15px;text-align:center;cursor:pointer}
+.drop strong{display:block;margin:8px 0 4px}.drop small{color:#64748b}
+input{display:none}.file{display:none;margin-top:12px;background:#f1f5f9;border-radius:10px;padding:11px;font-size:13px;overflow-wrap:anywhere}
+button{width:100%;border:0;border-radius:12px;padding:14px 16px;font:700 15px system-ui;cursor:pointer;margin-top:16px}
+button:disabled{opacity:.5;cursor:not-allowed}.primary{background:#2563eb;color:white}.download{display:none;background:#15803d;color:#fff}
+.progress{display:none;margin-top:18px}.line{display:flex;justify-content:space-between;font-size:13px;margin-bottom:8px;color:#475569}
+.track{height:10px;background:#e2e8f0;border-radius:30px;overflow:hidden}.bar{height:100%;width:0;background:linear-gradient(90deg,#2563eb,#14b8a6);transition:width .2s}
+.modal{display:none;position:fixed;inset:0;background:#0f172acc;z-index:50;align-items:center;justify-content:center;padding:18px}.modal-card{width:min(100%,420px);background:#fff;border-radius:18px;padding:22px;box-shadow:0 20px 60px #0005}.modal-card h2{margin:0 0 8px;color:#10213a;font-size:21px}.modal-card p{color:#475569;font-size:14px;line-height:1.55;margin:0}.modal-actions{display:flex;gap:10px;margin-top:18px}.modal-actions button{margin:0;flex:1}.view{background:#e2e8f0;color:#10213a}.send{background:#16a34a;color:#fff}.note{margin-top:17px;padding:12px;border-radius:11px;background:#f8fafc;color:#475569;font-size:12px;line-height:1.55}
+@media(max-width:500px){.app{padding:17px;border-radius:16px}}
+</style></head>
 <body>
+<main class="app">
+ <div class="head"><div class="mark">DE</div><div><h1>Diploma Engineers PDF Maker</h1><div class="muted">Automatic Cover · Logo Watermark · Ending Pages</div></div></div>
+ <div class="note" style="margin-bottom:16px"><b>Google Drive Upload:</b> PDF पहले तैयार होगी, फिर आपके मौजूदा Google Drive upload API के जरिए उसी destination/folder में upload होगी।</div>
+ <label for="branch" style="display:block;font-size:14px;font-weight:700;margin:14px 0 6px">Select Branch</label>
+ <select id="branch" style="display:block;width:100%;padding:12px;border:1px solid #cbd5e1;border-radius:10px;background:white;font:14px system-ui;margin-bottom:12px" required>
+  <option value="">Select Branch</option><option value="Common">Common</option><option value="Civil">Civil Engineering</option><option value="Mechanical">Mechanical Engineering</option><option value="Electrical">Electrical Engineering</option><option value="Electronics">Electronics Engineering</option><option value="Computer Science">Computer Science</option><option value="Information Technology">Information Technology</option><option value="Agricultural">Agricultural Engineering</option>
+ </select>
+ <label for="year" style="display:block;font-size:14px;font-weight:700;margin:14px 0 6px">Select Year</label>
+ <select id="year" style="display:block;width:100%;padding:12px;border:1px solid #cbd5e1;border-radius:10px;background:white;font:14px system-ui;margin-bottom:12px" required>
+  <option value="">Select Year</option><option value="First Year">First Year</option><option value="Second Year">Second Year</option><option value="Third Year">Third Year</option>
+ </select>
+ <label for="semester" style="display:block;font-size:14px;font-weight:700;margin:14px 0 6px">Select Semester</label>
+ <select id="semester" style="display:block;width:100%;padding:12px;border:1px solid #cbd5e1;border-radius:10px;background:white;font:14px system-ui;margin-bottom:12px" required>
+  <option value="">Select Semester</option><option value="1">1st Semester</option><option value="2">2nd Semester</option><option value="3">3rd Semester</option><option value="4">4th Semester</option><option value="5">5th Semester</option><option value="6">6th Semester</option>
+ </select>
+ <label for="documentTitle" style="display:block;font-size:14px;font-weight:700;margin:14px 0 6px">PDF Title (Optional)</label>
+ <input id="documentTitle" type="text" placeholder="Enter PDF title" style="display:block;width:100%;padding:12px;border:1px solid #cbd5e1;border-radius:10px;font:14px system-ui;margin-bottom:12px">
+ <div class="drop" id="drop"><div style="font-size:34px">📄</div><strong>अपनी Original PDF अपलोड करें</strong><small>यहाँ टैप करके PDF चुनें या फाइल ड्रॉप करें</small></div>
+ <input id="pdf" type="file" accept="application/pdf,.pdf">
+ <div class="file" id="fileInfo"></div>
+ <label for="uploader" style="display:block;font-size:14px;font-weight:700;margin:16px 0 6px">Footer में अपना नाम / Instagram ID लिखें</label>
+ <input id="uploader" type="text" maxlength="70" value="Uploaded by @anubhav_gangwar7" placeholder="उदाहरण: Uploaded by @your_instagram_id" style="display:block;width:100%;padding:12px;border:1px solid #cbd5e1;border-radius:10px;font:14px system-ui">
+ <div class="muted">यह टेक्स्ट PDF के हर पेज के नीचे बाईं तरफ दिखेगा। आप इसे बदल सकते हैं।</div>
+ <button class="primary" id="make" disabled>PDF तैयार करके Google Drive पर Upload करें</button>
+ <section class="progress" id="progress">
+  <div class="line"><span id="state">तैयारी हो रही है…</span><b id="pct">0%</b></div>
+  <div class="track"><div class="bar" id="bar"></div></div>
+  <div class="muted" id="detail" aria-live="polite"></div>
+ </section>
+ <button class="download" id="download">⬇ तैयार PDF डाउनलोड करें (Optional)</button>
+ <div class="note" id="uploadStatus" style="display:none"></div>
+ <div class="note"><b>PDF का क्रम:</b><br>1. पहली Cover Image<br>2. Original PDF के सभी पेज (compressed)<br>3. अंत में चारों Images दिए गए क्रम में<br><br>हर पेज पर Logo का हल्का Watermark और नीचे स्पष्ट रूप से Uploaded by @anubhav_gangwar7 रहेगा।</div>
+ <div class="note"><b>महत्वपूर्ण:</b> पहली बार चलाने के लिए Internet जरूरी है। Images WordPress से CORS-सक्षम image proxy के जरिए लोड होंगी; तैयार PDF Google Drive पर upload होती है। 200 MB PDF की processing फोन की RAM और browser पर निर्भर करेगी। Output को 20–22 MB के अंदर रखने की कोशिश की जाएगी, लेकिन original PDF के embedded pages को बिना quality घटाए हमेशा इतना छोटा करना संभव नहीं है। इस browser-only version में fixed 20–22 MB की guarantee नहीं है।</div>
+</main>
 
-<div class="container">
-
-    <h2>PDF Upload</h2>
-
-    <div class="subtitle">
-        Diploma Engineers - Study Material Upload
-    </div>
-
-    <div class="warning">
-        PDF only. Maximum file size: 5 GB.
-        Please keep this page open until the upload is completed.
-    </div>
-
-    <form id="pdfUploadForm">
-
-        <label for="branch">Select Branch</label>
-
-        <select id="branch" required>
-            <option value="">Select Branch</option>
-            <option value="Common">Common</option>
-            <option value="Civil">Civil Engineering</option>
-            <option value="Mechanical">Mechanical Engineering</option>
-            <option value="Electrical">Electrical Engineering</option>
-            <option value="Electronics">Electronics Engineering</option>
-            <option value="Computer Science">Computer Science</option>
-            <option value="Information Technology">Information Technology</option>
-            <option value="Agricultural">Agricultural Engineering</option>
-        </select>
-
-        <label for="year">Select Year</label>
-
-        <select id="year" required>
-            <option value="">Select Year</option>
-            <option value="First Year">First Year</option>
-            <option value="Second Year">Second Year</option>
-            <option value="Third Year">Third Year</option>
-        </select>
-
-        <label for="semester">Select Semester</label>
-
-        <select id="semester" required>
-            <option value="">Select Semester</option>
-            <option value="1">1st Semester</option>
-            <option value="2">2nd Semester</option>
-            <option value="3">3rd Semester</option>
-            <option value="4">4th Semester</option>
-            <option value="5">5th Semester</option>
-            <option value="6">6th Semester</option>
-        </select>
-
-        <label for="documentTitle">PDF Title (Optional)</label>
-
-        <input
-            type="text"
-            id="documentTitle"
-            placeholder="Enter PDF title"
-        >
-
-        <label for="pdfFile">Select PDF File</label>
-
-        <input
-            type="file"
-            id="pdfFile"
-            accept=".pdf,application/pdf"
-            required
-        >
-
-        <div class="file-info" id="fileInfo">
-            PDF only · Maximum file size: 5 GB
-        </div>
-
-        <button type="submit" id="uploadButton">
-            Upload PDF
-        </button>
-
-    </form>
-
-    <div class="progress-container" id="progressContainer">
-
-        <div class="progress-top">
-            <span id="progressText">Uploading...</span>
-            <strong id="progressPercent">0%</strong>
-        </div>
-
-        <div class="progress-bg">
-            <div class="progress-fill" id="progressFill"></div>
-        </div>
-
-    </div>
-
-    <div class="status" id="statusMessage"></div>
-
+<div class="modal" id="shareModal" role="dialog" aria-modal="true" aria-labelledby="shareTitle">
+ <div class="modal-card">
+  <h2 id="shareTitle">⚠️ PDF डाउनलोड हो गई!</h2>
+  <p>अब आप PDF को खोलकर देख सकते हैं या WhatsApp पर शेयर कर सकते हैं।</p>
+  <div class="modal-actions">
+   <button type="button" class="view" id="viewPdf">View PDF</button>
+   <button type="button" class="send" id="sendPdf">Send PDF</button>
+  </div>
+  <p class="muted" style="margin-top:12px">Send PDF दबाएँ → Share सूची में WhatsApp चुनें → <b>+91 97958 10987</b> की चैट चुनकर Send करें। PDF शेयर में अटैच रहेगी।</p>
+  <button type="button" id="closeModal" style="background:#f1f5f9;color:#334155;margin-top:12px">बंद करें</button>
+ </div>
 </div>
-
+<script src="https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
 <script>
-
-const form = document.getElementById("pdfUploadForm");
-
-const branch = document.getElementById("branch");
-const year = document.getElementById("year");
-const semester = document.getElementById("semester");
-
-const documentTitle = document.getElementById("documentTitle");
-const pdfFile = document.getElementById("pdfFile");
-
-const fileInfo = document.getElementById("fileInfo");
-const uploadButton = document.getElementById("uploadButton");
-
-const statusMessage = document.getElementById("statusMessage");
-
-const progressContainer = document.getElementById("progressContainer");
-const progressFill = document.getElementById("progressFill");
-const progressText = document.getElementById("progressText");
-const progressPercent = document.getElementById("progressPercent");
-
-const MAX_SIZE = 5 * 1024 * 1024 * 1024;
-
-// 3 MB chunks: multiple of 256 KB and below Vercel's body limit.
-const CHUNK_SIZE = 3 * 1024 * 1024;
-
-function showStatus(message, type) {
-    statusMessage.className = "status " + type;
-    statusMessage.textContent = message;
+const IMAGE_URLS = {
+ cover:"https://anubhavfinance.wordpress.com/wp-content/uploads/2026/12/img-20260908-wa0001.jpg",
+ endings:[
+  "https://anubhavfinance.wordpress.com/wp-content/uploads/2026/12/img-20260908-wa0000.jpg",
+  "https://anubhavfinance.wordpress.com/wp-content/uploads/2026/12/img-20260908-wa0003.jpg",
+  "https://anubhavfinance.wordpress.com/wp-content/uploads/2026/12/img-20260908-wa0002.jpg",
+  "https://anubhavfinance.wordpress.com/wp-content/uploads/2026/08/786890864_1387400120007383_7349684784726342300_n1173810816843155702.jpg"
+ ],
+ logo:"https://anubhavfinance.wordpress.com/wp-content/uploads/2026/12/file_000000006f848211bd9b931f0be06ee8.png"
+};
+const $=id=>document.getElementById(id);let chosen=null,outputUrl=null,outputName="Diploma_Engineers_Final.pdf",finalPdfBlob=null;
+function progress(n,s,d){$("bar").style.width=n+"%";$("pct").textContent=Math.round(n)+"%";$("state").textContent=s;$("detail").textContent=d||""}
+function setFile(f){if(!f)return;if(f.type!=="application/pdf"&&!f.name.toLowerCase().endsWith(".pdf")){alert("कृपया PDF फाइल चुनें।");return}chosen=f;$("fileInfo").style.display="block";$("fileInfo").textContent="Selected: "+f.name+" · "+(f.size/1048576).toFixed(1)+" MB";$("make").disabled=false;$("download").style.display="none";if(outputUrl){URL.revokeObjectURL(outputUrl);outputUrl=null}}
+$("drop").onclick=()=>$("pdf").click();$("drop").addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" ")$("pdf").click()});
+$("pdf").onchange=e=>setFile(e.target.files[0]);
+["dragover","dragenter"].forEach(t=>$("drop").addEventListener(t,e=>{e.preventDefault();$("drop").style.background="#eff6ff"}));
+["dragleave","drop"].forEach(t=>$("drop").addEventListener(t,e=>{e.preventDefault();$("drop").style.background="#f8fbff"}));
+$("drop").addEventListener("drop",e=>setFile(e.dataTransfer.files[0]));
+function proxyUrl(url,proxy,output="png"){
+ const u=new URL(url);
+ const hostPath=u.host+u.pathname+u.search;
+ return proxy+encodeURIComponent(hostPath)+"&output="+output;
 }
-
-function formatSize(bytes) {
-    if (bytes >= 1024 * 1024 * 1024) {
-        return (bytes / (1024 * 1024 * 1024)).toFixed(2) + " GB";
-    }
-
-    if (bytes >= 1024 * 1024) {
-        return (bytes / (1024 * 1024)).toFixed(2) + " MB";
-    }
-
-    return (bytes / 1024).toFixed(2) + " KB";
+async function normalizeImage(bytes,type){
+ // pdf-lib supports PNG/JPEG only. Convert WebP/GIF/other browser-decodable formats to PNG.
+ const blob=new Blob([bytes],{type:type||"application/octet-stream"});
+ if((type||"").toLowerCase().includes("png"))return {bytes,type:"image/png"};
+ if((type||"").toLowerCase().includes("jpeg")||(type||"").toLowerCase().includes("jpg"))return {bytes,type:"image/jpeg"};
+ let bitmap;
+ try{bitmap=await createImageBitmap(blob)}catch(e){throw new Error("Image format decode नहीं हुआ: "+(type||"unknown"))}
+ const canvas=document.createElement("canvas");canvas.width=bitmap.width;canvas.height=bitmap.height;
+ const ctx=canvas.getContext("2d");ctx.drawImage(bitmap,0,0);bitmap.close?.();
+ const png=await new Promise((resolve,reject)=>canvas.toBlob(b=>b?resolve(b):reject(new Error("Image convert नहीं हुई")),"image/png"));
+ canvas.width=canvas.height=1;
+ return {bytes:new Uint8Array(await png.arrayBuffer()),type:"image/png"};
 }
-
-function updateProgress(percent) {
-    percent = Math.max(0, Math.min(100, percent));
-
-    progressFill.style.width = percent + "%";
-    progressPercent.textContent = Math.floor(percent) + "%";
+async function fetchImage(url,label){
+ const candidates=[
+  proxyUrl(url,"https://images.weserv.nl/?url=","png"),
+  proxyUrl(url,"https://wsrv.nl/?url=","png"),
+  "https://images.weserv.nl/?url="+encodeURIComponent(url)+"&output=png",
+  url
+ ];
+ let errors=[];
+ for(const candidate of candidates){
+  try{
+   const res=await fetch(candidate,{mode:"cors",cache:"no-store"});
+   if(!res.ok)throw new Error("HTTP "+res.status);
+   const type=(res.headers.get("content-type")||"").split(";")[0].toLowerCase();
+   if(!type.startsWith("image/"))throw new Error("Image के बजाय "+(type||"unknown response")+" मिली");
+   const raw=new Uint8Array(await res.arrayBuffer());
+   if(!raw.length)throw new Error("खाली image response");
+   return await normalizeImage(raw,type);
+  }catch(e){errors.push(e.message||String(e))}
+ }
+ throw new Error(label+" लोड नहीं हुई। Image URL गलत/हटाई गई हो सकती है या image host ने access रोका है। कोशिशें: "+errors.join(" | "));
 }
-
-function resetProgress() {
-    progressContainer.style.display = "none";
-    updateProgress(0);
-    progressText.textContent = "Uploading...";
+async function embedFetched(doc,item){if(item.type.includes("png"))return doc.embedPng(item.bytes);if(item.type.includes("jpeg")||item.type.includes("jpg"))return doc.embedJpg(item.bytes);throw new Error("Unsupported image format: "+item.type)}
+function watermark(page,logo,font){
+ const {width,height}=page.getSize();
+ const maxW=width*.48,maxH=height*.30;
+ const scale=Math.min(maxW/logo.width,maxH/logo.height);
+ const w=logo.width*scale,h=logo.height*scale;
+ // Center logo watermark, deliberately visible but translucent.
+ page.drawImage(logo,{x:(width-w)/2,y:(height-h)/2,width:w,height:h,opacity:0.20});
+ const label=(($("uploader").value||"Uploaded by @anubhav_gangwar7").trim()||"Uploaded by @anubhav_gangwar7").slice(0,70);
+ const size=Math.max(8,Math.min(10,width/60));
+ const y=9;
+ page.drawRectangle({x:0,y:0,width:width,height:25,color:PDFLib.rgb(1,1,1),opacity:0.82,borderWidth:0});
+ page.drawText(label,{x:16,y:y+2,size,font,color:PDFLib.rgb(.08,.12,.20),maxWidth:width-32});
 }
-
-// Validate actual PDF signature.
-async function validatePDF(file) {
-    const header = await file.slice(0, 5).arrayBuffer();
-
-    const signature = new TextDecoder().decode(header);
-
-    return signature === "%PDF-";
+async function imagePage(doc,item,logo,font){const img=await embedFetched(doc,item);const page=doc.addPage([595.28,841.89]);const W=page.getWidth(),H=page.getHeight();const scale=Math.min(W/img.width,H/img.height);const w=img.width*scale,h=img.height*scale;page.drawImage(img,{x:(W-w)/2,y:(H-h)/2,width:w,height:h});watermark(page,logo,font)}
+const CHUNK_SIZE=3*1024*1024;
+const MAX_DRIVE_SIZE=5*1024*1024*1024;
+function updateYearSemester(){
+ const y=$("year").value;
+ const allowed={"First Year":["1","2"],"Second Year":["3","4"],"Third Year":["5","6"]}[y]||[];
+ [...$("semester").options].forEach(o=>{if(!o.value)return;o.hidden=!allowed.includes(o.value);o.disabled=!allowed.includes(o.value)});
+ if(!allowed.includes($("semester").value))$("semester").value="";
 }
-
-pdfFile.addEventListener("change", function () {
-
-    const file = pdfFile.files[0];
-
-    if (!file) {
-        fileInfo.textContent = "PDF only · Maximum file size: 5 GB";
-        return;
-    }
-
-    fileInfo.textContent =
-        file.name + " · " + formatSize(file.size);
-
-});
-
-function updateYearSemester() {
-
-    const selectedYear = year.value;
-
-    const options = {
-        "First Year": ["1", "2"],
-        "Second Year": ["3", "4"],
-        "Third Year": ["5", "6"]
-    };
-
-    const allowed = options[selectedYear] || [];
-
-    Array.from(semester.options).forEach(option => {
-
-        if (!option.value) return;
-
-        option.hidden = !allowed.includes(option.value);
-        option.disabled = !allowed.includes(option.value);
-
-    });
-
-    if (!allowed.includes(semester.value)) {
-        semester.value = "";
-    }
+$("year").addEventListener("change",updateYearSemester);updateYearSemester();
+function showUploadStatus(msg,ok=false){const el=$("uploadStatus");el.style.display="block";el.style.background=ok?"#e8f8ee":"#fff7e9";el.style.color=ok?"#147a3e":"#8a5a16";el.textContent=msg}
+function setUploadProgress(percent,label,detail){
+ progress(Math.max(0,Math.min(100,percent)),label,detail);
 }
-
-year.addEventListener("change", updateYearSemester);
-
-// Send one binary chunk through our own Vercel API.
-function sendChunk(uploadUrl, file, start, end) {
-
-    return new Promise((resolve, reject) => {
-
-        const xhr = new XMLHttpRequest();
-
-        xhr.open("PUT", "/api/upload-chunk", true);
-
-        xhr.setRequestHeader("Content-Type", "application/octet-stream");
-
-        xhr.setRequestHeader("X-Upload-Url", uploadUrl);
-        xhr.setRequestHeader("X-Upload-Start", String(start));
-        xhr.setRequestHeader("X-Upload-End", String(end));
-        xhr.setRequestHeader("X-Upload-Total", String(file.size));
-
-        const chunk = file.slice(start, end + 1);
-
-        xhr.upload.onprogress = function (event) {
-
-            if (event.lengthComputable) {
-
-                const uploaded = start + event.loaded;
-
-                const percent = (uploaded / file.size) * 100;
-
-                updateProgress(percent);
-
-                progressText.textContent =
-                    "Uploading " +
-                    formatSize(Math.min(uploaded, file.size)) +
-                    " / " +
-                    formatSize(file.size);
-
-            }
-
-        };
-
-        xhr.onload = function () {
-
-            let response;
-
-            try {
-                response = JSON.parse(xhr.responseText);
-            } catch (error) {
-                reject(new Error(
-                    "Server returned an unreadable response. HTTP " +
-                    xhr.status
-                ));
-                return;
-            }
-
-            if (xhr.status < 200 || xhr.status >= 300) {
-
-                reject(new Error(
-                    response.message || "Chunk upload failed."
-                ));
-
-                return;
-            }
-
-            if (!response.success) {
-
-                reject(new Error(
-                    response.message || "Upload failed."
-                ));
-
-                return;
-            }
-
-            resolve(response);
-
-        };
-
-        xhr.onerror = function () {
-            reject(new Error(
-                "Network error while connecting to the upload server."
-            ));
-        };
-
-        xhr.ontimeout = function () {
-            reject(new Error(
-                "Upload request timed out. Please try again."
-            ));
-        };
-
-        xhr.timeout = 120000;
-
-        xhr.send(chunk);
-
-    });
-
+async function createDriveSession(blob,storedName,baseName){
+ const res=await fetch("/api/upload",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({
+  fileName:storedName,size:blob.size,branch:$("branch").value,year:$("year").value,semester:$("semester").value,title:baseName
+ })});
+ let data;try{data=await res.json()}catch(e){throw new Error("Google Drive server से invalid response मिला (HTTP "+res.status+")")}
+ if(!res.ok||!data.success)throw new Error(data.message||"Google Drive upload session नहीं बन सका।");
+ if(!data.uploadUrl)throw new Error("Google Drive upload session URL missing.");
+ return data.uploadUrl;
 }
-
-form.addEventListener("submit", async function (event) {
-
-    event.preventDefault();
-
-    const file = pdfFile.files[0];
-
-    if (!branch.value || !year.value || !semester.value) {
-        showStatus("Please select Branch, Year and Semester.", "error");
-        return;
-    }
-
-    if (!file) {
-        showStatus("Please select a PDF file.", "error");
-        return;
-    }
-
-    if (!file.name.toLowerCase().endsWith(".pdf")) {
-        showStatus("Only PDF files are allowed.", "error");
-        return;
-    }
-
-    if (file.size <= 0 || file.size > MAX_SIZE) {
-        showStatus("File size must be between 1 byte and 5 GB.", "error");
-        return;
-    }
-
-    uploadButton.disabled = true;
-    uploadButton.textContent = "Preparing Upload...";
-
-    progressContainer.style.display = "block";
-    updateProgress(0);
-
-    try {
-
-        const isPDF = await validatePDF(file);
-
-        if (!isPDF) {
-            throw new Error("Invalid PDF file. Please select a valid PDF.");
-        }
-
-        const baseName = (
-            documentTitle.value.trim() ||
-            file.name.replace(/\.pdf$/i, "")
-        );
-
-        const storedName =
-            baseName.replace(/[^\w.\- ]/g, "_") + ".pdf";
-
-        // Step 1: Create Google Drive resumable session.
-        const sessionResponse = await fetch("/api/upload", {
-
-            method: "POST",
-
-            headers: {
-                "Content-Type": "application/json"
-            },
-
-            body: JSON.stringify({
-
-                fileName: storedName,
-                size: file.size,
-                branch: branch.value,
-                year: year.value,
-                semester: semester.value,
-                title: baseName
-
-            })
-
-        });
-
-        const sessionData = await sessionResponse.json();
-
-        if (!sessionResponse.ok || !sessionData.success) {
-
-            throw new Error(
-                sessionData.message || "Unable to create upload session."
-            );
-
-        }
-
-        const uploadUrl = sessionData.uploadUrl;
-
-        if (!uploadUrl) {
-            throw new Error("Google Drive upload session URL missing.");
-        }
-
-        // Step 2: Upload PDF in small chunks through Vercel.
-        let offset = 0;
-        let completed = false;
-
-        uploadButton.textContent = "Uploading PDF...";
-
-        while (offset < file.size) {
-
-            const end = Math.min(
-                offset + CHUNK_SIZE,
-                file.size
-            ) - 1;
-
-            const response = await sendChunk(
-                uploadUrl,
-                file,
-                offset,
-                end
-            );
-
-            if (response.completed) {
-
-                completed = true;
-                offset = file.size;
-
-                updateProgress(100);
-
-                break;
-
-            }
-
-            offset = end + 1;
-
-        }
-
-        if (!completed) {
-            throw new Error(
-                "Upload did not receive Google Drive completion confirmation."
-            );
-        }
-
-        progressText.textContent = "Upload completed";
-
-        showStatus(
-            "PDF uploaded successfully!\nFile: " +
-            storedName,
-            "success"
-        );
-
-        form.reset();
-        fileInfo.textContent = "PDF only · Maximum file size: 5 GB";
-        updateYearSemester();
-
-    } catch (error) {
-
-        console.error("PDF Upload Error:", error);
-
-        showStatus(
-            error.message || "PDF upload failed.",
-            "error"
-        );
-
-    } finally {
-
-        uploadButton.disabled = false;
-        uploadButton.textContent = "Upload PDF";
-
-    }
-
-});
-
-updateYearSemester();
-
-</script>
-
-</body>
-</html>
+function uploadDriveChunk(uploadUrl,blob,start,end){
+ return new Promise((resolve,reject)=>{
+  const xhr=new XMLHttpRequest();xhr.open("PUT","/api/upload-chunk",true);
+  xhr.setRequestHeader("Content-Type","application/octet-stream");
+  xhr.setRequestHeader("X-Upload-Url",uploadUrl);
+  xhr.setRequestHeader("X-Upload-Start",String(start));
+  xhr.setRequestHeader("X-Upload-End",String(end));
+  xhr.setRequestHeader("X-Upload-Total",String(blob.size));
+  xhr.upload.onprogress=e=>{if(e.lengthComputable){
+   const sent=start+e.loaded;const pct=80+(sent/blob.size)*20;
+   setUploadProgress(pct,"Google Drive पर Upload हो रही है…",`${(sent/1048576).toFixed(2)} / ${(blob.size/1048576).toFixed(2)} MB`);
+  }};
+  xhr.onload=()=>{
+   let data;try{data=JSON.parse(xhr.responseText)}catch(e){reject(new Error("Upload server का response पढ़ा नहीं जा सका (HTTP "+xhr.status+")"));return}
+   if(xhr.status<200||xhr.status>=300||!data.success){reject(new Error(data.message||"Google Drive chunk upload failed."));return}
+   resolve(data);
+  };
+  xhr.onerror=()=>reject(new Error("Upload server से network connection failed."));
+  xhr.ontimeout=()=>reject(new Error("Upload timeout. कृपया दोबारा कोशिश करें."));
+  xhr.timeout=120000;xhr.send(blob.slice(start,end+1));
+ });
+}
+async function uploadFinalPdfToDrive(blob){
+ const originalName=$("pdf").files[0].name.replace(/\.pdf$/i,"");
+ const baseName=($("documentTitle").value.trim()||originalName);
+ const storedName=baseName.replace(/[^\w.\- ]/g,"_")+"_Diploma_Engineers_Final.pdf";
+ if(blob.size<=0||blob.size>MAX_DRIVE_SIZE)throw new Error("तैयार PDF 5 GB upload limit के बाहर है।");
+ setUploadProgress(80,"Google Drive upload session बन रही है…","तैयार PDF Google Drive पर भेजी जा रही है।");
+ const uploadUrl=await createDriveSession(blob,storedName,baseName);
+ let offset=0,completed=false;
+ while(offset<blob.size){
+  const end=Math.min(offset+CHUNK_SIZE,blob.size)-1;
+  const result=await uploadDriveChunk(uploadUrl,blob,offset,end);
+  if(result.completed){completed=true;offset=blob.size;break}
+  offset=end+1;
+ }
+ if(!completed)throw new Error("Google Drive ने upload completion confirm नहीं किया।");
+ return storedName;
+}
+$("make").onclick=async()=>{
+ if(!chosen)return;
+ if(!window.PDFLib){alert("PDF library लोड नहीं हुई। Internet जाँचें और reload करें।");return}
+ if(!$("branch").value||!$("year").value||!$("semester").value){alert("कृपया Branch, Year और Semester चुनें।");return}
+ $("make").disabled=true;$("download").style.display="none";$("progress").style.display="block";$("uploadStatus").style.display="none";
+ try{
+  progress(2,"Images डाउनलोड हो रही हैं…","Cover, 4 ending images और logo लोड किए जा रहे हैं।");
+  const all=[IMAGE_URLS.cover,...IMAGE_URLS.endings,IMAGE_URLS.logo],labels=["Cover image","Ending image 1","Ending image 2","Ending image 3","Ending image 4","Logo"],assets=[];
+  for(let i=0;i<all.length;i++){assets.push(await fetchImage(all[i],labels[i]));progress(3+(i+1)/all.length*17,"Images लोड हो रही हैं…",`${i+1}/6 images loaded`)}
+  if(!window.pdfjsLib)throw new Error("PDF compression library load नहीं हुई। Internet जाँचें और reload करें।");
+  pdfjsLib.GlobalWorkerOptions.workerSrc="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+  progress(22,"Original PDF पढ़ी जा रही है…","PDF pages पर watermark/footer जोड़े जा रहे हैं।");
+  const loading=pdfjsLib.getDocument({data:new Uint8Array(await chosen.arrayBuffer()),useWorkerFetch:true,isEvalSupported:false});
+  const pdf=await loading.promise;const TARGET=22*1024*1024;
+  const levels=[{scale:1.35,q:.68},{scale:1.15,q:.58},{scale:1,q:.48},{scale:.82,q:.38},{scale:.68,q:.30},{scale:.55,q:.24}];
+  let finalBytes=null;
+  for(let level=0;level<levels.length;level++){
+   const cfg=levels[level],out=await PDFLib.PDFDocument.create(),logo=await embedFetched(out,assets[5]),font=await out.embedFont(PDFLib.StandardFonts.Helvetica);
+   await imagePage(out,assets[0],logo,font);
+   for(let i=1;i<=pdf.numPages;i++){
+    const page=await pdf.getPage(i),viewport=page.getViewport({scale:cfg.scale}),canvas=document.createElement("canvas");
+    canvas.width=Math.max(1,Math.ceil(viewport.width));canvas.height=Math.max(1,Math.ceil(viewport.height));
+    const ctx=canvas.getContext("2d",{alpha:false});ctx.fillStyle="#fff";ctx.fillRect(0,0,canvas.width,canvas.height);
+    await page.render({canvasContext:ctx,viewport,background:"#ffffff"}).promise;
+    const jpg=await new Promise(resolve=>canvas.toBlob(resolve,"image/jpeg",cfg.q));if(!jpg)throw new Error("PDF page image encode नहीं हो सकी।");
+    const embedded=await out.embedJpg(new Uint8Array(await jpg.arrayBuffer())),originalViewport=page.getViewport({scale:1});
+    const outPage=out.addPage([originalViewport.width,originalViewport.height]);
+    outPage.drawImage(embedded,{x:0,y:0,width:originalViewport.width,height:originalViewport.height});watermark(outPage,logo,font);
+    canvas.width=1;canvas.height=1;
+    progress(25+(i/pdf.numPages)*50,"PDF तैयार हो रही है…",`Quality ${level+1}/${levels.length} · Page ${i}/${pdf.numPages}`);
+    if(i%3===0)await new Promise(r=>setTimeout(r,0));
+   }
+   for(let i=0;i<4;i++){progress(77+i*.5,`Ending image ${i+1}/4 जोड़ी जा रही है…`,"");await imagePage(out,assets[i+1],logo,font)}
+   const candidate=await out.save({useObjectStreams:true});
+   if(candidate.length<TARGET){finalBytes=candidate;break}
+   progress(79,"PDF को compress किया जा रहा है…",`अभी ${(candidate.length/1048576).toFixed(1)} MB है; अगला quality level आजमाया जा रहा है।`);
+  }
+  if(!finalBytes)throw new Error("PDF को 22 MB से कम नहीं किया जा सका। छोटी PDF या PC पर कोशिश करें।");
+  finalPdfBlob=new Blob([finalBytes],{type:"application/pdf"});
+  if(outputUrl)URL.revokeObjectURL(outputUrl);outputUrl=URL.createObjectURL(finalPdfBlob);
+  outputName=chosen.name.replace(/\.pdf$/i,"")+"_Diploma_Engineers_Final.pdf";
+  $("download").style.display="block";
+  progress(80,"PDF तैयार! अब Google Drive पर upload हो रही है…",`Final PDF: ${(finalBytes.length/1048576).toFixed(2)} MB`);
+  const driveName=await uploadFinalPdfToDrive(finalPdfBlob);
+  progress(100,"Google Drive Upload सफल!",`File: ${driveName} · Size: ${(finalBytes.length/1048576).toFixed(2)} MB`);
+  showUploadStatus("सफलतापूर्वक Google Drive पर upload हो गई। File: "+driveName,true);
+ }catch(e){
+  console.error(e);let m=e.message||String(e);if(/memory|allocation|heap/i.test(m))m="इस डिवाइस में पर्याप्त RAM नहीं है। छोटी PDF या PC पर कोशिश करें।";
+  progress(0,"काम पूरा नहीं हो सका",m);showUploadStatus(m,false);alert(m);
+ }finally{$("make").disabled=false}
+};
+$("download").onclick=()=>{
+ if(!outputUrl||!finalPdfBlob)return;
+ const a=document.createElement("a");a.href=outputUrl;a.download=outputName;
+ a.style.display="none";document.body.appendChild(a);a.click();a.remove();
+ // Show the warning/actions card immediately after triggering the download.
+ $("shareModal").style.display="flex";
+};
+$("closeModal").onclick=()=>$("shareModal").style.display="none";
+$("shareModal").addEventListener("click",e=>{if(e.target===$("shareModal"))$("shareModal").style.display="none"});
+$("viewPdf").onclick=()=>{
+ if(!outputUrl)return;
+ const w=window.open(outputUrl,"_blank");
+ if(!w)alert("PDF देखने के लिए browser में Pop-ups की अनुमति दें या डाउनलोड की गई PDF खोलें।");
+};
+$("sendPdf").onclick=async()=>{
+ if(!finalPdfBlob)return;
+ const file=new File([finalPdfBlob],outputName,{type:"application/pdf",lastModified:Date.now()});
+ const shareData={files:[file],title:"Diploma Engineers PDF",text:"Diploma Engineers PDF — कृपया प्राप्त PDF देखें।"};
+ try{
+  // File sharing must be invoked directly from this button tap so Android/iOS can open the native share sheet.
+  if(typeof navigator.share==="function"){
+   if(typeof navigator.canShare==="function" && !navigator.canShare(shareData)){
+    alert("इस browser में PDF file sharing समर्थित नहीं है। कृपया Chrome के नवीनतम version में खोलें।");
+    return;
+   }
+   await navigator.share(shareData);
+  }else{
+   alert("इस browser में PDF Share समर्थित नहीं है। कृपया इस HTML को Android Chrome में खोलें और फिर Send PDF दबाएँ।");
+  }
+ }catch(err){
+  if(err && err.name!=="AbortError"){
+   console.error("PDF share failed:",err);
+   alert("PDF शेयर नहीं हो सकी। कृपया Chrome में दोबारा कोशिश करें।");
+  }
+ }
+};
+window.addEventListener("beforeunload",()=>{if(outputUrl)URL.revokeObjectURL(outputUrl)});
+</script></body></html>

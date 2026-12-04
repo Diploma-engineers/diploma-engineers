@@ -9499,6 +9499,13 @@ const tile=document.getElementById('homeCouponCodesTile');if(tile){tile.setAttri
 #deCourseApprovalPage .actions .btn{width:100%;white-space:normal;}
 #deCourseTopBack{touch-action:manipulation;}
 @media(max-width:520px){#deCourseApprovalPage .stats{gap:8px}#deCourseApprovalPage .stat{padding:11px}#deCourseApprovalPage .stat span{font-size:21px}#deCourseApprovalPage .head{flex-direction:column}#deCourseApprovalPage .amount{align-self:flex-start}#deCourseApprovalPage .grid{grid-template-columns:1fr}#deCourseHub{padding:13px;border-radius:16px}#deCourseHub .de-course-hub-head p{font-size:12px}#deCourseApprovalPage{padding:10px;border-radius:15px}}
+
+.de-earning-section-switch{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:16px 0;padding:6px;border-radius:15px;background:#f1f5f9}
+.de-earning-section-switch button{display:flex;align-items:center;justify-content:center;gap:9px;min-height:48px;padding:11px 12px;border:1px solid transparent;border-radius:11px;background:transparent;color:#475569;font-weight:900;cursor:pointer}
+.de-earning-section-switch button.active{background:#fff;color:#1d4ed8;border-color:#bfdbfe;box-shadow:0 3px 12px #1e40af12}
+.de-earning-section-switch button span{min-width:22px;padding:3px 6px;border-radius:20px;background:#ffedd5;color:#9a3412;font-size:10px}
+#deEarningPaymentSection[hidden],#deEarningPdfSection[hidden]{display:none!important}
+@media(max-width:520px){.de-earning-section-switch{grid-template-columns:1fr}.de-earning-section-switch button{justify-content:flex-start}}
 </style>
 <script id="deCourseThreeFolderHubLogic">
 (function(){
@@ -9513,7 +9520,7 @@ const tile=document.getElementById('homeCouponCodesTile');if(tile){tile.setAttri
     <button type="button" class="de-course-folder" data-de-course-page="approval"><span class="de-course-folder-icon"><i class="fa-solid fa-circle-check"></i></span><strong>Course Approval</strong><small>Review student UTR/payment requests, approve or reject access, and refresh pending requests.</small><span class="de-folder-open">Open page <i class="fa-solid fa-arrow-right"></i></span></button>
     <button type="button" class="de-course-folder" data-de-course-page="coupon"><span class="de-course-folder-icon"><i class="fa-solid fa-ticket"></i></span><strong>Coupon Code Create</strong><small>Create or edit admin coupon codes, assign codes to profiles, and refresh saved coupons.</small><span class="de-folder-open">Open page <i class="fa-solid fa-arrow-right"></i></span></button>
     <button type="button" class="de-course-folder" data-de-course-page="create"><span class="de-course-folder-icon"><i class="fa-solid fa-folder-plus"></i></span><strong>Course Create</strong><small>Add a new course, edit existing course details, upload content, attach saved coupons, and manage course publishing approvals.</small><span class="de-folder-open">Open page <i class="fa-solid fa-arrow-right"></i></span></button>
-    <button type="button" class="de-course-folder" data-de-course-page="earning"><span class="de-course-folder-icon"><i class="fa-solid fa-file-circle-check"></i></span><strong>Earning PDF Approval</strong><small>Open submitted PDFs, review student details, and verify or reject earning requests.</small><span class="de-folder-open">Open page <i class="fa-solid fa-arrow-right"></i></span></button>
+    <button type="button" class="de-course-folder" data-de-course-page="earning"><span class="de-course-folder-icon"><i class="fa-solid fa-file-circle-check"></i></span><strong>Earning Management</strong><small>Manage student withdrawal payment approvals and verify submitted earning PDFs.</small><span class="de-folder-open">Open page <i class="fa-solid fa-arrow-right"></i></span></button>
    </div>`;
   shell.insertBefore(hub,shell.firstChild);
 
@@ -9544,13 +9551,24 @@ const tile=document.getElementById('homeCouponCodesTile');if(tile){tile.setAttri
   const earningPage=document.createElement('section');earningPage.id='deCourseEarningPage';earningPage.hidden=true;
   earningPage.innerHTML=`
    <button type="button" class="de-course-page-back" data-earning-back><i class="fa-solid fa-arrow-left"></i> Back to Course Workspace</button>
-   <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin:8px 0 16px"><div><h2 style="margin:0;color:#1d4ed8"><i class="fa-solid fa-file-circle-check"></i> Earning PDF Approval</h2><p style="margin:6px 0 0;color:#64748b;font-size:13px">Review uploaded PDF files before approving student earnings.</p></div><button type="button" id="deEarningAdminRefresh" class="course-builder-btn secondary"><i class="fa-solid fa-rotate"></i> Refresh</button></div>
-   <div class="de-earning-admin-stats"><div><small>Total</small><b id="deEarningAdminTotal">0</b></div><div><small>Pending</small><b id="deEarningAdminPending">0</b></div><div><small>Verified</small><b id="deEarningAdminVerified">0</b></div><div><small>Rejected</small><b id="deEarningAdminRejected">0</b></div></div>
-   <div class="de-earning-admin-tabs"><button class="active" data-earning-filter="pending">Pending</button><button data-earning-filter="verified">Verified</button><button data-earning-filter="rejected">Rejected</button><button data-earning-filter="all">All</button></div>
-   <div id="deEarningAdminMessage" style="padding:10px 12px;border-radius:10px;background:#eff6ff;color:#1e40af;font-size:12px;margin:12px 0">Loading submissions…</div>
-   <div id="deEarningAdminList" class="de-earning-admin-list"><p style="color:#64748b">No submissions loaded.</p></div>`;
+   <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin:8px 0 16px"><div><h2 style="margin:0;color:#1d4ed8"><i class="fa-solid fa-wallet"></i> Earning Management</h2><p style="margin:6px 0 0;color:#64748b;font-size:13px">Payment Approval और PDF Verification को अलग-अलग manage करें।</p></div><button type="button" id="deEarningAdminRefresh" class="course-builder-btn secondary"><i class="fa-solid fa-rotate"></i> Refresh</button></div>
+   <div class="de-earning-section-switch" role="tablist" aria-label="Earning management sections">
+    <button type="button" class="active" data-earning-section="payment" role="tab" aria-selected="true"><i class="fa-solid fa-money-bill-transfer"></i> Payment Approval <span id="deEarningPaymentTabCount">0</span></button>
+    <button type="button" data-earning-section="pdf" role="tab" aria-selected="false"><i class="fa-solid fa-file-circle-check"></i> PDF Verification</button>
+   </div>
+   <section id="deEarningPaymentSection" data-earning-panel="payment">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin:8px 0 14px"><div><h3 style="margin:0;color:#0f172a"><i class="fa-solid fa-money-bill-transfer"></i> Student Withdrawal Requests</h3><p style="margin:5px 0 0;color:#64748b;font-size:12px">UPI पर भुगतान करने के बाद ही Mark Paid करें।</p></div><span id="deEarningWithdrawalPendingCount" style="background:#fff7ed;color:#9a3412;border-radius:30px;padding:7px 11px;font-size:12px;font-weight:900">0 Pending</span></div>
+    <div id="deEarningWithdrawalWarning" style="margin:12px 0;padding:12px;border-radius:12px;background:#fff7ed;border:1px solid #fed7aa;color:#9a3412;font-size:12px;font-weight:700">⚠️ Payment करने से पहले UPI ID और amount verify करें। केवल सफल payment के बाद Mark Paid दबाएँ।</div>
+    <div id="deEarningWithdrawalList" style="display:grid;gap:10px"><p style="color:#64748b">Loading withdrawal requests…</p></div>
+   </section>
+   <section id="deEarningPdfSection" data-earning-panel="pdf" hidden>
+    <div class="de-earning-admin-stats"><div><small>Total PDFs</small><b id="deEarningAdminTotal">0</b></div><div><small>Pending</small><b id="deEarningAdminPending">0</b></div><div><small>Verified</small><b id="deEarningAdminVerified">0</b></div><div><small>Rejected</small><b id="deEarningAdminRejected">0</b></div></div>
+    <div class="de-earning-admin-tabs"><button class="active" data-earning-filter="pending">Pending</button><button data-earning-filter="verified">Verified</button><button data-earning-filter="rejected">Rejected</button><button data-earning-filter="all">All</button></div>
+    <div id="deEarningAdminMessage" style="padding:10px 12px;border-radius:10px;background:#eff6ff;color:#1e40af;font-size:12px;margin:12px 0">Loading submissions…</div>
+    <div id="deEarningAdminList" class="de-earning-admin-list"><p style="color:#64748b">No submissions loaded.</p></div>
+   </section>`;
   shell.insertBefore(earningPage,hub.nextSibling);
-  let earningRows={},earningFilter='pending',earningListener=null;
+  let earningRows={},earningFilter='pending',earningListener=null,withdrawalRows={},withdrawalListener=null;
   const eEsc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   function earningAdminAllowed(){
    const u=earningAuth?.currentUser;
@@ -9562,13 +9580,26 @@ const tile=document.getElementById('homeCouponCodesTile');if(tile){tile.setAttri
    $('deEarningAdminTotal').textContent=rows.length;$('deEarningAdminPending').textContent=count('pending');$('deEarningAdminVerified').textContent=count('verified');$('deEarningAdminRejected').textContent=count('rejected');
    const shown=earningFilter==='all'?rows:rows.filter(x=>String(x.status||'pending').toLowerCase()===earningFilter);
    $('deEarningAdminList').innerHTML=shown.length?shown.map(x=>{
-    const status=String(x.status||'pending').toLowerCase(),pages=Number(x.pages||0),amount=Number(x.earnedAmount??Math.floor(pages/5));
+    const status=String(x.status||'pending').toLowerCase(),pages=Number(x.pages||0),amount=Number(x.earnedAmount??Math.max(1,Math.ceil(pages/5)));
     const fileLink=x.driveUrl||x.webViewLink||x.fileUrl||('https://drive.google.com/drive/u/0/search?q='+encodeURIComponent(x.fileName||''));
     return `<article class="de-earning-admin-card"><div class="de-earning-admin-cardhead"><div><b>${eEsc(x.subject||x.fileName||'Student PDF')}</b><small>${eEsc(x.studentName||x.name||'Student')} · ${eEsc(x.branch||'')} · Year ${eEsc(x.year||'-')} · Sem ${eEsc(x.semester||'-')}</small></div><span class="de-earning-admin-status ${status}">${eEsc(status.toUpperCase())}</span></div>
     <div class="de-earning-admin-meta"><span>${pages} original pages</span><span>Potential earning: ₹${amount}</span><span>${eEsc(x.fileName||'PDF file')}</span><span>${x.uploadedAt?new Date(Number(x.uploadedAt)).toLocaleString():'-'}</span></div>
     <div class="de-earning-admin-actions"><a href="${eEsc(fileLink)}" target="_blank" rel="noopener"><i class="fa-solid fa-file-pdf"></i> View PDF</a>${status==='pending'?`<button type="button" data-earning-verify="${eEsc(x.uid)}|${eEsc(x.id)}"><i class="fa-solid fa-check"></i> Verify & Approve</button><button type="button" data-earning-reject="${eEsc(x.uid)}|${eEsc(x.id)}"><i class="fa-solid fa-xmark"></i> Reject</button>`:''}</div>
     ${status==='rejected'?`<p class="de-earning-admin-reason">Rejection reason: ${eEsc(x.rejectionMessage||'No reason entered')}</p>`:''}</article>`;
    }).join(''):'<div class="de-earning-admin-empty">No '+eEsc(earningFilter)+' PDF submissions found.</div>';
+  }
+  function renderEarningWithdrawals(){
+   const rows=[];Object.entries(withdrawalRows||{}).forEach(([uid,items])=>Object.entries(items||{}).forEach(([id,x])=>{if(x&&typeof x==='object')rows.push({...x,uid:x.uid||uid,id:x.id||id});}));
+   rows.sort((a,b)=>Number(b.requestedAt||0)-Number(a.requestedAt||0));
+   const pending=rows.filter(x=>String(x.status||'pending').toLowerCase()==='pending');
+   $('deEarningWithdrawalPendingCount').textContent=pending.length+' Pending';
+   const paymentTabCount=$('deEarningPaymentTabCount');if(paymentTabCount)paymentTabCount.textContent=String(pending.length);
+   $('deEarningWithdrawalList').innerHTML=rows.length?rows.map(x=>{const paid=String(x.status||'pending').toLowerCase()==='paid';return `<article style="border:1px solid ${paid?'#bbf7d0':'#fed7aa'};background:${paid?'#f0fdf4':'#fff'};border-radius:14px;padding:14px"><div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap"><div><b style="color:#0f172a">${eEsc(x.studentName||'Student')}</b><div style="font-size:11px;color:#64748b;margin-top:4px">${eEsc(x.email||'')} · UID: ${eEsc(x.uid)}</div></div><span style="font-size:10px;font-weight:900;padding:5px 9px;border-radius:30px;background:${paid?'#dcfce7':'#ffedd5'};color:${paid?'#166534':'#9a3412'}">${paid?'PAID':'PENDING'}</span></div><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;margin-top:12px"><div style="padding:9px;background:#f8fafc;border-radius:9px"><small style="display:block;color:#64748b">Amount</small><b style="font-size:20px;color:#15803d">₹${Number(x.amount||0)}</b></div><div style="padding:9px;background:#f8fafc;border-radius:9px"><small style="display:block;color:#64748b">UPI ID</small><b style="overflow-wrap:anywhere">${eEsc(x.upiId||'Not provided')}</b></div><div style="padding:9px;background:#f8fafc;border-radius:9px"><small style="display:block;color:#64748b">Requested</small><b>${x.requestedAt?new Date(Number(x.requestedAt)).toLocaleString():'-'}</b></div></div>${paid?`<p style="margin:10px 0 0;color:#166534;font-size:12px">Paid on ${x.paidAt?new Date(Number(x.paidAt)).toLocaleString():'-'} · Admin: ${eEsc(x.paidBy||'-')}</p>`:`<button type="button" data-earning-withdraw-paid="${eEsc(x.uid)}|${eEsc(x.id)}" style="margin-top:12px;border:0;border-radius:10px;background:#15803d;color:#fff;padding:11px 14px;font-weight:900"><i class="fa-solid fa-check-double"></i> Mark Paid (after UPI transfer)</button>`}</article>`;}).join(''):'<div style="padding:20px;text-align:center;color:#64748b;border:1px dashed #cbd5e1;border-radius:12px">No withdrawal requests yet.</div>';
+  }
+  async function markEarningWithdrawalPaid(uid,id,btn){
+   if(!earningAdminAllowed())throw new Error('Founder access required.');
+   if(!confirm('क्या आपने इस छात्र को UPI पर payment सफलतापूर्वक भेज दिया है? केवल Yes के बाद request Paid mark होगी और student का available earning balance घटेगा।'))return;
+   btn.disabled=true;try{await eUpdate(eRef(earningDb,`earningWithdrawals/${uid}/${id}`),{status:'paid',paidAt:Date.now(),paidBy:earningAuth.currentUser.uid});}catch(err){alert('Payment status update failed: '+(err.message||err));}finally{btn.disabled=false;}
   }
   async function loadEarningAdmin(){
    if(!earningAdminAllowed()){$('deEarningAdminMessage').textContent='Access denied: sign in with the Founder account in the Student Firebase project.';return;}
@@ -9580,6 +9611,8 @@ const tile=document.getElementById('homeCouponCodesTile');if(tile){tile.setAttri
      earningRows={};Object.entries(snap.val()||{}).forEach(([uid,items])=>Object.entries(items||{}).forEach(([id,x])=>{if(x&&typeof x==='object')earningRows[id]={...x,uid:x.uid||uid,id:x.id||id};}));
      $('deEarningAdminMessage').textContent='Live submissions loaded from diploma-app-9a378.';renderEarningAdmin();
     },err=>{$('deEarningAdminMessage').textContent='Could not read submissions: '+(err.message||err)+' — check Earning Rules in diploma-app-9a378.';});
+    if(withdrawalListener){withdrawalListener();withdrawalListener=null;}
+    withdrawalListener=eOnValue(eRef(earningDb,'earningWithdrawals'),snap=>{withdrawalRows=snap.val()||{};renderEarningWithdrawals();},err=>{$('deEarningWithdrawalList').innerHTML='<p style="color:#b91c1c">Could not read withdrawal requests: '+eEsc(err.message||err)+' — check /earningWithdrawals Firebase Rules.</p>';});
    }catch(err){$('deEarningAdminMessage').textContent='Unable to load: '+(err.message||err);}
   }
   async function updateEarningStatus(uid,id,status,reason=''){
@@ -9589,9 +9622,11 @@ const tile=document.getElementById('homeCouponCodesTile');if(tile){tile.setAttri
   earningPage.addEventListener('click',async e=>{
    if(e.target.closest('[data-earning-back]')){show('home');return;}
    if(e.target.closest('#deEarningAdminRefresh')){loadEarningAdmin();return;}
+   const sectionTab=e.target.closest('[data-earning-section]');if(sectionTab){const target=sectionTab.dataset.earningSection;earningPage.querySelectorAll('[data-earning-section]').forEach(b=>{const active=b===sectionTab;b.classList.toggle('active',active);b.setAttribute('aria-selected',active?'true':'false');});earningPage.querySelectorAll('[data-earning-panel]').forEach(panel=>panel.hidden=panel.dataset.earningPanel!==target);return;}
    const tab=e.target.closest('[data-earning-filter]');if(tab){earningFilter=tab.dataset.earningFilter;earningPage.querySelectorAll('[data-earning-filter]').forEach(b=>b.classList.toggle('active',b===tab));renderEarningAdmin();return;}
    const vb=e.target.closest('[data-earning-verify]');if(vb){const [uid,id]=vb.dataset.earningVerify.split('|');if(!confirm('Approve this PDF and add its earning to the student account?'))return;vb.disabled=true;try{await updateEarningStatus(uid,id,'verified');}catch(err){alert('Verify failed: '+(err.message||err));}finally{vb.disabled=false;}return;}
-   const rb=e.target.closest('[data-earning-reject]');if(rb){const [uid,id]=rb.dataset.earningReject.split('|');const reason=prompt('PDF reject करने का कारण लिखें:');if(!reason?.trim())return;rb.disabled=true;try{await updateEarningStatus(uid,id,'rejected',reason.trim());}catch(err){alert('Reject failed: '+(err.message||err));}finally{rb.disabled=false;}}
+   const rb=e.target.closest('[data-earning-reject]');if(rb){const [uid,id]=rb.dataset.earningReject.split('|');const reason=prompt('PDF reject करने का कारण लिखें:');if(!reason?.trim())return;rb.disabled=true;try{await updateEarningStatus(uid,id,'rejected',reason.trim());}catch(err){alert('Reject failed: '+(err.message||err));}finally{rb.disabled=false;}return;}
+   const paidBtn=e.target.closest('[data-earning-withdraw-paid]');if(paidBtn){const [uid,id]=paidBtn.dataset.earningWithdrawPaid.split('|');await markEarningWithdrawalPaid(uid,id,paidBtn);}
   });
     let currentPage='home';
   const topBack=$('deCourseTopBack');

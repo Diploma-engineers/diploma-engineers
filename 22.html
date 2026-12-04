@@ -22,8 +22,7 @@ button:disabled{opacity:.5;cursor:not-allowed}.primary{background:#2563eb;color:
 </style></head>
 <body>
 <main class="app">
- <div class="head"><div class="mark">DE</div><div><h1>Diploma Engineers PDF Maker</h1><div class="muted">Automatic Cover · Logo Watermark · Ending Pages</div></div></div>
- <div class="note" style="margin-bottom:16px"><b>Google Drive Upload:</b> PDF पहले तैयार होगी, फिर आपके मौजूदा Google Drive upload API के जरिए उसी destination/folder में upload होगी।</div>
+ <div class="head"><div class="mark">DE</div><div><h1>Diploma Engineers PDF Maker</h1><div class="muted">PDF Maker & Upload</div></div></div>
  <label for="branch" style="display:block;font-size:14px;font-weight:700;margin:14px 0 6px">Select Branch</label>
  <select id="branch" style="display:block;width:100%;padding:12px;border:1px solid #cbd5e1;border-radius:10px;background:white;font:14px system-ui;margin-bottom:12px" required>
   <option value="">Select Branch</option><option value="Common">Common</option><option value="Civil">Civil Engineering</option><option value="Mechanical">Mechanical Engineering</option><option value="Electrical">Electrical Engineering</option><option value="Electronics">Electronics Engineering</option><option value="Computer Science">Computer Science</option><option value="Information Technology">Information Technology</option><option value="Agricultural">Agricultural Engineering</option>
@@ -41,10 +40,7 @@ button:disabled{opacity:.5;cursor:not-allowed}.primary{background:#2563eb;color:
  <div class="drop" id="drop"><div style="font-size:34px">📄</div><strong>अपनी Original PDF अपलोड करें</strong><small>यहाँ टैप करके PDF चुनें या फाइल ड्रॉप करें</small></div>
  <input id="pdf" type="file" accept="application/pdf,.pdf">
  <div class="file" id="fileInfo"></div>
- <label for="uploader" style="display:block;font-size:14px;font-weight:700;margin:16px 0 6px">Footer में अपना नाम / Instagram ID लिखें</label>
- <input id="uploader" type="text" maxlength="70" value="Uploaded by @anubhav_gangwar7" placeholder="उदाहरण: Uploaded by @your_instagram_id" style="display:block;width:100%;padding:12px;border:1px solid #cbd5e1;border-radius:10px;font:14px system-ui">
- <div class="muted">यह टेक्स्ट PDF के हर पेज के नीचे बाईं तरफ दिखेगा। आप इसे बदल सकते हैं।</div>
- <button class="primary" id="make" disabled>PDF तैयार करके Google Drive पर Upload करें</button>
+ <button class="primary" id="make" disabled>PDF तैयार करें और Google Drive पर Upload करें</button>
  <section class="progress" id="progress">
   <div class="line"><span id="state">तैयारी हो रही है…</span><b id="pct">0%</b></div>
   <div class="track"><div class="bar" id="bar"></div></div>
@@ -52,8 +48,6 @@ button:disabled{opacity:.5;cursor:not-allowed}.primary{background:#2563eb;color:
  </section>
  <button class="download" id="download">⬇ तैयार PDF डाउनलोड करें (Optional)</button>
  <div class="note" id="uploadStatus" style="display:none"></div>
- <div class="note"><b>PDF का क्रम:</b><br>1. पहली Cover Image<br>2. Original PDF के सभी पेज (compressed)<br>3. अंत में चारों Images दिए गए क्रम में<br><br>हर पेज पर Logo का हल्का Watermark और नीचे स्पष्ट रूप से Uploaded by @anubhav_gangwar7 रहेगा।</div>
- <div class="note"><b>महत्वपूर्ण:</b> पहली बार चलाने के लिए Internet जरूरी है। Images WordPress से CORS-सक्षम image proxy के जरिए लोड होंगी; तैयार PDF Google Drive पर upload होती है। 200 MB PDF की processing फोन की RAM और browser पर निर्भर करेगी। Output को 20–22 MB के अंदर रखने की कोशिश की जाएगी, लेकिन original PDF के embedded pages को बिना quality घटाए हमेशा इतना छोटा करना संभव नहीं है। इस browser-only version में fixed 20–22 MB की guarantee नहीं है।</div>
 </main>
 
 <div class="modal" id="shareModal" role="dialog" aria-modal="true" aria-labelledby="shareTitle">
@@ -136,7 +130,7 @@ function watermark(page,logo,font){
  const w=logo.width*scale,h=logo.height*scale;
  // Center logo watermark, deliberately visible but translucent.
  page.drawImage(logo,{x:(width-w)/2,y:(height-h)/2,width:w,height:h,opacity:0.20});
- const label=(($("uploader").value||"Uploaded by @anubhav_gangwar7").trim()||"Uploaded by @anubhav_gangwar7").slice(0,70);
+ const label="Uploaded by @anubhav_gangwar7";
  const size=Math.max(8,Math.min(10,width/60));
  const y=9;
  page.drawRectangle({x:0,y:0,width:width,height:25,color:PDFLib.rgb(1,1,1),opacity:0.82,borderWidth:0});

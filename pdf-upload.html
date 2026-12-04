@@ -1,0 +1,356 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#0d1b2a">
+  <title>PDF Upload | Diploma Engineers</title>
+  <meta name="description" content="Upload Diploma Engineers study PDFs by branch, year and semester.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+  <style>
+    :root {
+      --navy: #0d1b2a;
+      --blue: #1d3557;
+      --orange: #ff7b00;
+      --text: #172033;
+      --muted: #667085;
+      --line: #e5eaf1;
+      --bg: #f5f7fb;
+      --success: #16834a;
+      --danger: #c62828;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      color: var(--text);
+      background: var(--bg);
+      font-family: "Poppins", Arial, sans-serif;
+      min-height: 100vh;
+    }
+    .topbar {
+      background: var(--navy);
+      color: white;
+      padding: 16px 20px;
+    }
+    .topbar-inner {
+      width: min(100%, 1080px);
+      margin: auto;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+    }
+    .brand {
+      color: white;
+      text-decoration: none;
+      font-size: 20px;
+      font-weight: 700;
+      letter-spacing: .1px;
+    }
+    .brand span { color: #ffbf47; }
+    .back-link {
+      color: white;
+      text-decoration: none;
+      border: 1px solid #ffffff55;
+      border-radius: 9px;
+      padding: 9px 13px;
+      font-size: 13px;
+      white-space: nowrap;
+    }
+    .back-link:hover { background: #ffffff14; }
+    main {
+      width: min(100% - 32px, 760px);
+      margin: 34px auto 48px;
+    }
+    .intro { text-align: center; margin-bottom: 24px; }
+    .intro-icon {
+      width: 58px; height: 58px; margin: 0 auto 12px;
+      display: grid; place-items: center;
+      border-radius: 17px; background: #fff0e2; color: var(--orange);
+      font-size: 25px;
+    }
+    h1 { margin: 0 0 8px; color: var(--navy); font-size: clamp(23px, 4vw, 30px); }
+    .intro p { margin: 0; color: var(--muted); font-size: 14px; }
+    .upload-card {
+      background: white; border: 1px solid var(--line); border-radius: 18px;
+      padding: clamp(20px, 4vw, 32px);
+      box-shadow: 0 10px 35px rgba(13, 27, 42, .06);
+    }
+    .grid {
+      display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 18px;
+    }
+    .field { min-width: 0; }
+    label {
+      display: block; margin: 0 0 8px; color: #273449;
+      font-size: 13px; font-weight: 600;
+    }
+    select, input[type="text"] {
+      width: 100%; min-height: 48px; border: 1px solid #d8dee8;
+      border-radius: 10px; padding: 11px 13px; background: #fff;
+      color: var(--text); font: inherit; font-size: 14px; outline: none;
+    }
+    select:focus, input:focus, .dropzone:focus-within {
+      border-color: var(--orange); box-shadow: 0 0 0 3px #ff7b001c;
+    }
+    .file-field { margin-top: 20px; }
+    .dropzone {
+      display: block; padding: 25px 16px; border: 2px dashed #cbd5e1;
+      border-radius: 13px; background: #fbfcfe; text-align: center;
+      cursor: pointer; transition: .2s ease;
+    }
+    .dropzone:hover { border-color: var(--orange); background: #fffaf5; }
+    .dropzone i { color: var(--orange); font-size: 29px; margin-bottom: 10px; }
+    .dropzone strong { display: block; font-size: 14px; color: var(--navy); }
+    .dropzone small { display: block; color: var(--muted); margin-top: 5px; font-size: 12px; }
+    #pdfFile { position: absolute; width: 1px; height: 1px; opacity: 0; overflow: hidden; }
+    .file-info {
+      display: none; margin-top: 12px; padding: 11px 13px;
+      border-radius: 10px; background: #f3f6fa; font-size: 12px;
+      overflow-wrap: anywhere;
+    }
+    .file-info.show { display: block; }
+    .file-info i { color: var(--success); margin-right: 7px; }
+    .hint { color: var(--muted); font-size: 11px; margin: 8px 0 0; }
+    .submit-btn {
+      width: 100%; min-height: 50px; margin-top: 22px; border: 0;
+      border-radius: 10px; background: var(--orange); color: white;
+      font: inherit; font-weight: 600; font-size: 15px; cursor: pointer;
+      display: flex; justify-content: center; align-items: center; gap: 9px;
+    }
+    .submit-btn:hover { background: #e96d00; }
+    .submit-btn:disabled { opacity: .65; cursor: not-allowed; }
+    .status {
+      display: none; margin-top: 16px; padding: 13px 15px;
+      border-radius: 10px; font-size: 13px; overflow-wrap: anywhere;
+    }
+    .status.show { display: block; }
+    .status.success { color: #11643a; background: #eaf8f0; border: 1px solid #bde7ce; }
+    .status.error { color: #a51f1f; background: #fff0f0; border: 1px solid #f3c4c4; }
+    .status.info { color: #1d4e89; background: #eef6ff; border: 1px solid #c9def8; }
+    .privacy-note {
+      margin: 18px 0 0; color: var(--muted); font-size: 11px;
+      line-height: 1.7; text-align: center;
+    }
+    footer { padding: 20px 16px; text-align: center; color: #7a8494; font-size: 12px; }
+    @media (max-width: 560px) {
+      main { margin-top: 24px; }
+      .grid { grid-template-columns: 1fr; gap: 14px; }
+      .topbar { padding: 13px 15px; }
+      .brand { font-size: 17px; }
+      .back-link { padding: 8px 10px; font-size: 12px; }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand" href="/">Diploma <span>Engineers</span></a>
+      <a class="back-link" href="/" aria-label="Back to home"><i class="fa-solid fa-arrow-left"></i> Back to Home</a>
+    </div>
+  </header>
+
+  <main>
+    <section class="intro">
+      <div class="intro-icon"><i class="fa-solid fa-file-pdf"></i></div>
+      <h1>Upload Study PDF</h1>
+      <p>Select your branch, year and semester, then upload your PDF.</p>
+    </section>
+
+    <section class="upload-card" aria-label="PDF upload form">
+      <form id="pdfUploadForm">
+        <div class="grid">
+          <div class="field">
+            <label for="branch">Branch</label>
+            <select id="branch" name="branch" required>
+              <option value="">Select Branch</option>
+              <option value="Agricultural Engineering">Agricultural Engineering</option>
+              <option value="Civil Engineering">Civil Engineering</option>
+              <option value="Computer Science and Engineering">Computer Science and Engineering</option>
+              <option value="Electrical Engineering">Electrical Engineering</option>
+              <option value="Electronics Engineering">Electronics Engineering</option>
+              <option value="Information Technology">Information Technology</option>
+              <option value="Mechanical Engineering">Mechanical Engineering</option>
+              <option value="Other">Other</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="year">Year</label>
+            <select id="year" name="year" required>
+              <option value="">Select Year</option>
+              <option value="First Year">First Year</option>
+              <option value="Second Year">Second Year</option>
+              <option value="Third Year">Third Year</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="semester">Semester</label>
+            <select id="semester" name="semester" required>
+              <option value="">Select Semester</option>
+              <option value="1st Semester">1st Semester</option>
+              <option value="2nd Semester">2nd Semester</option>
+              <option value="3rd Semester">3rd Semester</option>
+              <option value="4th Semester">4th Semester</option>
+              <option value="5th Semester">5th Semester</option>
+              <option value="6th Semester">6th Semester</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="documentTitle">PDF Title (optional)</label>
+            <input id="documentTitle" name="documentTitle" type="text" maxlength="90" placeholder="e.g. Engineering Mechanics Notes">
+          </div>
+        </div>
+
+        <div class="file-field">
+          <label for="pdfFile">Select PDF File</label>
+          <label class="dropzone" for="pdfFile">
+            <i class="fa-solid fa-cloud-arrow-up"></i>
+            <strong>Choose a PDF or tap here</strong>
+            <small>PDF only · Maximum file size: 20 MB</small>
+          </label>
+          <input id="pdfFile" name="file" type="file" accept=".pdf,application/pdf" required>
+          <div class="file-info" id="fileInfo" aria-live="polite"></div>
+          <p class="hint">Only genuine PDF files are accepted. Please check the selected file before uploading.</p>
+        </div>
+
+        <button class="submit-btn" id="uploadButton" type="submit">
+          <i class="fa-solid fa-upload"></i><span>Upload PDF</span>
+        </button>
+        <div class="status" id="statusMessage" role="status" aria-live="polite"></div>
+      </form>
+      <p class="privacy-note">Your selected PDF will be sent to the Diploma Engineers upload server and saved in its configured Google Drive folder.</p>
+    </section>
+  </main>
+
+  <footer>© 2026 Diploma Engineers · Your learning partner for exams, notes and results.</footer>
+
+  <script>
+    (() => {
+      const form = document.getElementById("pdfUploadForm");
+      const branch = document.getElementById("branch");
+      const year = document.getElementById("year");
+      const semester = document.getElementById("semester");
+      const title = document.getElementById("documentTitle");
+      const fileInput = document.getElementById("pdfFile");
+      const fileInfo = document.getElementById("fileInfo");
+      const button = document.getElementById("uploadButton");
+      const status = document.getElementById("statusMessage");
+      const MAX_SIZE = 20 * 1024 * 1024;
+
+      const semesterByYear = {
+        "First Year": ["1st Semester", "2nd Semester"],
+        "Second Year": ["3rd Semester", "4th Semester"],
+        "Third Year": ["5th Semester", "6th Semester"]
+      };
+
+      year.addEventListener("change", () => {
+        const allowed = semesterByYear[year.value] || [];
+        semester.value = "";
+        Array.from(semester.options).forEach((option, index) => {
+          if (index === 0) return;
+          option.hidden = allowed.length > 0 && !allowed.includes(option.value);
+          option.disabled = option.hidden;
+        });
+      });
+
+      function showStatus(message, type) {
+        status.textContent = message;
+        status.className = "status show " + type;
+      }
+
+      function formatSize(bytes) {
+        return bytes < 1024 * 1024
+          ? (bytes / 1024).toFixed(1) + " KB"
+          : (bytes / (1024 * 1024)).toFixed(2) + " MB";
+      }
+
+      fileInput.addEventListener("change", () => {
+        const file = fileInput.files && fileInput.files[0];
+        fileInfo.classList.remove("show");
+        if (!file) return;
+        if (!file.name.toLowerCase().endsWith(".pdf") || (file.type && file.type !== "application/pdf")) {
+          fileInput.value = "";
+          showStatus("Please select a valid PDF file.", "error");
+          return;
+        }
+        if (file.size > MAX_SIZE) {
+          fileInput.value = "";
+          showStatus("File is larger than 20 MB. Please choose a smaller PDF.", "error");
+          return;
+        }
+        fileInfo.innerHTML = '<i class="fa-solid fa-circle-check"></i><strong></strong><br><span></span>';
+        fileInfo.querySelector("strong").textContent = file.name;
+        fileInfo.querySelector("span").textContent = formatSize(file.size);
+        fileInfo.classList.add("show");
+        status.className = "status";
+      });
+
+      form.addEventListener("submit", async (event) => {
+        event.preventDefault();
+        const file = fileInput.files && fileInput.files[0];
+
+        if (!branch.value || !year.value || !semester.value || !file) {
+          showStatus("Please select Branch, Year, Semester and a PDF file.", "error");
+          return;
+        }
+        if (!semesterByYear[year.value].includes(semester.value)) {
+          showStatus("Please select a semester that matches the selected year.", "error");
+          return;
+        }
+        if (!file.name.toLowerCase().endsWith(".pdf") || file.size <= 0 || file.size > MAX_SIZE) {
+          showStatus("Please choose a valid PDF file up to 20 MB.", "error");
+          return;
+        }
+
+        const clean = value => value.replace(/[^\w-]+/g, "-").replace(/-+/g, "-").replace(/^-|-$/g, "");
+        const baseName = (title.value.trim() || file.name.replace(/\.pdf$/i, "")).replace(/\.pdf$/i, "");
+        const storedName = [
+          clean(branch.value),
+          clean(year.value),
+          clean(semester.value),
+          clean(baseName)
+        ].filter(Boolean).join("_") + ".pdf";
+
+        const data = new FormData();
+        // The current api/upload.js expects the uploaded file under the field name "file".
+        data.append("file", file, storedName);
+        // Metadata is also sent for future API-side database/catalog integration.
+        data.append("branch", branch.value);
+        data.append("year", year.value);
+        data.append("semester", semester.value);
+        data.append("title", baseName);
+
+        button.disabled = true;
+        button.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i><span>Uploading...</span>';
+        showStatus("Uploading PDF to Google Drive. Please keep this page open.", "info");
+
+        try {
+          const response = await fetch("/api/upload", { method: "POST", body: data });
+          let result;
+          try { result = await response.json(); }
+          catch (_) { throw new Error("Server returned an unreadable response. Check the Vercel Function logs."); }
+
+          if (!response.ok || !result.success) {
+            throw new Error(result.message || "Upload failed. Please try again.");
+          }
+
+          showStatus("PDF uploaded successfully! Saved file: " + (result.file && result.file.name ? result.file.name : storedName), "success");
+          form.reset();
+          fileInfo.classList.remove("show");
+          year.dispatchEvent(new Event("change"));
+        } catch (error) {
+          showStatus(error.message || "Upload failed. Please check your internet connection and try again.", "error");
+        } finally {
+          button.disabled = false;
+          button.innerHTML = '<i class="fa-solid fa-upload"></i><span>Upload PDF</span>';
+        }
+      });
+
+      year.dispatchEvent(new Event("change"));
+    })();
+  </script>
+</body>
+</html>

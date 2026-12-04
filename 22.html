@@ -12,7 +12,36 @@
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
 <style>
 *{box-sizing:border-box}html,body{margin:0!important;padding:0!important;background:#f7f9fc;color:#172033;font-family:'Poppins',system-ui,sans-serif}
-#header,#footer{margin:0!important;padding:0!important}.app{max-width:680px;margin:12px auto;background:#fff;border:1px solid #dce5f1;border-radius:20px;padding:22px;box-shadow:0 14px 40px #10213a14}
+#header,#footer{margin:0!important;padding:0!important}
+/* Keep the shared website header on one row on phones. */
+#header{width:100%;position:relative;z-index:1000}
+#header .navbar{width:100%;}
+#header .navbar > .container,
+#header .navbar > .container-fluid,
+#header .navbar .container,
+#header .navbar .container-fluid,
+#header header > .container,
+#header header > .container-fluid,
+#header .header-container,
+#header .nav-container{
+ display:flex!important;align-items:center!important;flex-wrap:nowrap!important;min-width:0!important;
+}
+#header .navbar-brand,#header .logo,#header .brand{flex:0 1 auto!important;min-width:0!important;white-space:nowrap!important}
+#header .navbar-toggler,#header .menu-toggle,#header .hamburger,#header .menu-btn,
+#header button[aria-label*="menu" i],#header button[aria-label*="toggle" i]{
+ flex:0 0 auto!important;margin-left:auto!important;align-self:center!important;white-space:nowrap!important;
+}
+#header .navbar-collapse{flex-basis:100%;}
+@media(max-width:767.98px){
+ #header .navbar > .container,#header .navbar > .container-fluid,
+ #header .navbar .container,#header .navbar .container-fluid,
+ #header header > .container,#header header > .container-fluid,
+ #header .header-container,#header .nav-container{gap:8px!important;}
+ #header .navbar-toggler{padding:6px 9px!important;margin-top:0!important;margin-bottom:0!important;}
+ #header .navbar-brand{max-width:calc(100% - 58px)!important;overflow:hidden!important;text-overflow:ellipsis!important;}
+ #header .navbar-collapse{width:100%;}
+}
+.app{max-width:680px;margin:12px auto;background:#fff;border:1px solid #dce5f1;border-radius:20px;padding:22px;box-shadow:0 14px 40px #10213a14}
 .head{display:flex;align-items:center;gap:12px;margin-bottom:20px}.mark{width:48px;height:48px;border-radius:14px;background:#10213a;color:white;display:grid;place-items:center;font-weight:800}
 h1{font-size:clamp(21px,4vw,27px);margin:0;color:#10213a}.muted{font-size:13px;color:#64748b;margin-top:4px}
 .drop{border:2px dashed #91a7c8;background:#f8fbff;border-radius:15px;padding:28px 15px;text-align:center;cursor:pointer}
@@ -78,8 +107,22 @@ button:disabled{opacity:.5;cursor:not-allowed}.primary{background:#2563eb;color:
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
 <script>
 async function loadPart(id,file){
- try{const response=await fetch(file);if(!response.ok)throw new Error(file+" failed: "+response.status);document.getElementById(id).innerHTML=await response.text();}
- catch(error){console.error("Failed to load "+file,error);}
+ try{
+  const response=await fetch(file);
+  if(!response.ok)throw new Error(file+" failed: "+response.status);
+  document.getElementById(id).innerHTML=await response.text();
+  if(id==="header"){
+   // Bootstrap navbar: keep brand and hamburger aligned in the same top row.
+   const nav=document.querySelector("#header .navbar");
+   if(nav){
+    nav.style.width="100%";
+    const row=nav.querySelector(":scope > .container, :scope > .container-fluid, .container, .container-fluid");
+    if(row){row.style.display="flex";row.style.flexWrap="nowrap";row.style.alignItems="center";}
+    const toggler=nav.querySelector(".navbar-toggler, .menu-toggle, .hamburger, .menu-btn, button[aria-label*=menu i]");
+    if(toggler){toggler.style.flex="0 0 auto";toggler.style.marginLeft="auto";toggler.style.alignSelf="center";}
+   }
+  }
+ }catch(error){console.error("Failed to load "+file,error);}
 }
 loadPart("header","header.html");
 loadPart("footer","footer.html");

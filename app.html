@@ -2994,6 +2994,7 @@ body:not(.de-special-user) .feedback-admin-actions{display:none!important}
 <div class="nav-right-box">
 <div class="earning-header-actions" id="earningHeaderActions">
 <button type="button" class="earning-header-btn earning-money-btn" aria-label="Earning summary" onclick="openDEStudentEarnings()"><i class="fas fa-indian-rupee-sign"></i></button>
+<button type="button" class="earning-header-btn earning-guide-btn" aria-label="Earning guide" title="Earning Guide" onclick="openDEEarningGuide()"><i class="fas fa-circle-info"></i></button>
 <button type="button" class="earning-header-btn earning-profile-btn" aria-label="Student profile" onclick="openDEStudentEarningProfile()"><i class="fas fa-user-circle"></i></button>
 </div>
 <!-- COIN BUTTON IN HEADER -->
@@ -3114,25 +3115,10 @@ input{display:none}.file{display:none;margin-top:12px;background:#f1f5f9;border-
   &lt;div class=&quot;track&quot;&gt;&lt;div class=&quot;bar&quot; id=&quot;bar&quot;&gt;&lt;/div&gt;&lt;/div&gt;
   &lt;div class=&quot;muted&quot; id=&quot;detail&quot; aria-live=&quot;polite&quot;&gt;&lt;/div&gt;
  &lt;/section&gt;
- &lt;button class=&quot;download&quot; id=&quot;download&quot;&gt;⬇ तैयार PDF डाउनलोड करें (Optional)&lt;/button&gt;
  &lt;div class=&quot;note&quot; id=&quot;uploadStatus&quot; style=&quot;display:none&quot;&gt;&lt;/div&gt;
 &lt;/main&gt;
 &lt;br&gt;
 &lt;br&gt;
-&lt;div class=&quot;modal&quot; id=&quot;shareModal&quot; role=&quot;dialog&quot; aria-modal=&quot;true&quot; aria-labelledby=&quot;shareTitle&quot;&gt;
- &lt;div class=&quot;modal-card&quot;&gt;
-  &lt;h2 id=&quot;shareTitle&quot;&gt;⚠️ PDF डाउनलोड हो गई!&lt;/h2&gt;
-  &lt;p&gt;अब आप PDF को खोलकर देख सकते हैं या WhatsApp पर शेयर कर सकते हैं।&lt;/p&gt;
-  &lt;div class=&quot;modal-actions&quot;&gt;
-   &lt;button type=&quot;button&quot; class=&quot;view&quot; id=&quot;viewPdf&quot;&gt;View PDF&lt;/button&gt;
-   &lt;button type=&quot;button&quot; class=&quot;send&quot; id=&quot;sendPdf&quot;&gt;Send PDF&lt;/button&gt;
-  &lt;/div&gt;
-  &lt;p class=&quot;muted&quot; style=&quot;margin-top:12px&quot;&gt;Send PDF दबाएँ → Share सूची में WhatsApp चुनें → &lt;b&gt;+91 97958 10987&lt;/b&gt; की चैट चुनकर Send करें। PDF शेयर में अटैच रहेगी।&lt;/p&gt;
-  &lt;button type=&quot;button&quot; id=&quot;closeModal&quot; style=&quot;background:#f1f5f9;color:#334155;margin-top:12px&quot;&gt;बंद करें&lt;/button&gt;
- &lt;/div&gt;
-&lt;/div&gt;
-&lt;script src=&quot;https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js&quot;&gt;&lt;/script&gt;
-&lt;script src=&quot;https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js&quot;&gt;&lt;/script&gt;
 &lt;script&gt;
 const IMAGE_URLS = {
  cover:&quot;https://anubhavfinance.wordpress.com/wp-content/uploads/2026/12/img-20260908-wa0001.jpg&quot;,
@@ -3148,7 +3134,7 @@ const $=id=&gt;document.getElementById(id);let chosen=null,outputUrl=null,output
 window.addEventListener(&quot;message&quot;,e=&gt;{if(e.data?.type===&quot;DE_EARNING_STUDENT&quot;){studentName=String(e.data.name||&quot;Student&quot;);studentUid=String(e.data.uid||&quot;&quot;);}});
 try{window.parent.postMessage({type:&quot;DE_EARNING_READY&quot;},&quot;*&quot;)}catch(e){}
 function progress(n,s,d){$(&quot;bar&quot;).style.width=n+&quot;%&quot;;$(&quot;pct&quot;).textContent=Math.round(n)+&quot;%&quot;;$(&quot;state&quot;).textContent=s;$(&quot;detail&quot;).textContent=d||&quot;&quot;}
-function setFile(f){if(!f)return;if(f.type!==&quot;application/pdf&quot;&amp;&amp;!f.name.toLowerCase().endsWith(&quot;.pdf&quot;)){alert(&quot;कृपया PDF फाइल चुनें।&quot;);return}chosen=f;$(&quot;fileInfo&quot;).style.display=&quot;block&quot;;$(&quot;fileInfo&quot;).textContent=&quot;Selected: &quot;+f.name+&quot; · &quot;+(f.size/1048576).toFixed(1)+&quot; MB&quot;;$(&quot;make&quot;).disabled=false;$(&quot;download&quot;).style.display=&quot;none&quot;;if(outputUrl){URL.revokeObjectURL(outputUrl);outputUrl=null}}
+function setFile(f){if(!f)return;if(f.type!==&quot;application/pdf&quot;&amp;&amp;!f.name.toLowerCase().endsWith(&quot;.pdf&quot;)){alert(&quot;कृपया PDF फाइल चुनें।&quot;);return}chosen=f;$(&quot;fileInfo&quot;).style.display=&quot;block&quot;;$(&quot;fileInfo&quot;).textContent=&quot;Selected: &quot;+f.name+&quot; · &quot;+(f.size/1048576).toFixed(1)+&quot; MB&quot;;$(&quot;make&quot;).disabled=false;if(outputUrl){URL.revokeObjectURL(outputUrl);outputUrl=null}}
 $(&quot;drop&quot;).onclick=()=&gt;$(&quot;pdf&quot;).click();$(&quot;drop&quot;).addEventListener(&quot;keydown&quot;,e=&gt;{if(e.key===&quot;Enter&quot;||e.key===&quot; &quot;)$(&quot;pdf&quot;).click()});
 $(&quot;pdf&quot;).onchange=e=&gt;setFile(e.target.files[0]);
 [&quot;dragover&quot;,&quot;dragenter&quot;].forEach(t=&gt;$(&quot;drop&quot;).addEventListener(t,e=&gt;{e.preventDefault();$(&quot;drop&quot;).style.background=&quot;#eff6ff&quot;}));
@@ -3262,21 +3248,23 @@ async function uploadFinalPdfToDrive(blob){
  if(blob.size&lt;=0||blob.size&gt;MAX_DRIVE_SIZE)throw new Error(&quot;तैयार PDF 5 GB upload limit के बाहर है।&quot;);
  setUploadProgress(80,&quot;Google Drive upload session बन रही है…&quot;,&quot;तैयार PDF Google Drive पर भेजी जा रही है।&quot;);
  const uploadUrl=await createDriveSession(blob,storedName,baseName);
- let offset=0,completed=false;
+ let offset=0,completed=false,finalResult={};
  while(offset&lt;blob.size){
   const end=Math.min(offset+CHUNK_SIZE,blob.size)-1;
   const result=await uploadDriveChunk(uploadUrl,blob,offset,end);
-  if(result.completed){completed=true;offset=blob.size;break}
+  if(result.completed){completed=true;finalResult=result;offset=blob.size;break}
   offset=end+1;
  }
  if(!completed)throw new Error(&quot;Google Drive ने upload completion confirm नहीं किया।&quot;);
- return storedName;
+ const fileId=finalResult.fileId||finalResult.id||finalResult.file?.id||finalResult.data?.id||&quot;&quot;;
+ const driveUrl=finalResult.webViewLink||finalResult.url||finalResult.fileUrl||finalResult.file?.webViewLink||finalResult.data?.webViewLink||(fileId?&quot;https://drive.google.com/file/d/&quot;+fileId+&quot;/view&quot;:&quot;&quot;);
+ return {fileName:storedName,driveUrl,fileId};
 }
 $(&quot;make&quot;).onclick=async()=&gt;{
  if(!chosen)return;
  if(!window.PDFLib){alert(&quot;PDF library लोड नहीं हुई। Internet जाँचें और reload करें।&quot;);return}
  if(!$(&quot;branch&quot;).value||!$(&quot;year&quot;).value||!$(&quot;semester&quot;).value||!$(&quot;category&quot;).value||!$(&quot;documentTitle&quot;).value.trim()){alert(&quot;कृपया Branch, Year, Semester, Category और Subject Name भरें।&quot;);return}
- $(&quot;make&quot;).disabled=true;$(&quot;download&quot;).style.display=&quot;none&quot;;$(&quot;progress&quot;).style.display=&quot;block&quot;;$(&quot;uploadStatus&quot;).style.display=&quot;none&quot;;
+ $(&quot;make&quot;).disabled=true;$(&quot;progress&quot;).style.display=&quot;block&quot;;$(&quot;uploadStatus&quot;).style.display=&quot;none&quot;;
  try{
   progress(2,&quot;Images डाउनलोड हो रही हैं…&quot;,&quot;Cover, 4 ending images और logo लोड किए जा रहे हैं।&quot;);
   const all=[IMAGE_URLS.cover,...IMAGE_URLS.endings,IMAGE_URLS.logo],labels=[&quot;Cover image&quot;,&quot;Ending image 1&quot;,&quot;Ending image 2&quot;,&quot;Ending image 3&quot;,&quot;Ending image 4&quot;,&quot;Logo&quot;],assets=[];
@@ -3312,10 +3300,9 @@ $(&quot;make&quot;).onclick=async()=&gt;{
   if(!finalBytes)throw new Error(&quot;PDF को 22 MB से कम नहीं किया जा सका। छोटी PDF या PC पर कोशिश करें।&quot;);
   finalPdfBlob=new Blob([finalBytes],{type:&quot;application/pdf&quot;});
   if(outputUrl)URL.revokeObjectURL(outputUrl);outputUrl=URL.createObjectURL(finalPdfBlob);
-  $(&quot;download&quot;).style.display=&quot;block&quot;;
   progress(80,&quot;PDF तैयार! अब Google Drive पर upload हो रही है…&quot;,`Final PDF: ${(finalBytes.length/1048576).toFixed(2)} MB`);
-  const driveName=await uploadFinalPdfToDrive(finalPdfBlob);
-  try{window.parent.postMessage({type:&quot;DE_EARNING_PDF_UPLOADED&quot;,uid:studentUid,studentName,branch:$(&quot;branch&quot;).value,year:$(&quot;year&quot;).value,semester:$(&quot;semester&quot;).value,category:$(&quot;category&quot;).value,subject:$(&quot;documentTitle&quot;).value.trim(),fileName:driveName,pages:pdf.numPages,earnedAmount:Math.floor(pdf.numPages/5),uploadedAt:Date.now()},&quot;*&quot;);}catch(postErr){console.warn(&quot;Earning record notification failed&quot;,postErr);}
+  const driveUpload=await uploadFinalPdfToDrive(finalPdfBlob),driveName=driveUpload.fileName;
+  try{window.parent.postMessage({type:&quot;DE_EARNING_PDF_UPLOADED&quot;,uid:studentUid,studentName,branch:$(&quot;branch&quot;).value,year:$(&quot;year&quot;).value,semester:$(&quot;semester&quot;).value,category:$(&quot;category&quot;).value,subject:$(&quot;documentTitle&quot;).value.trim(),fileName:driveName,driveUrl:driveUpload.driveUrl||&quot;&quot;,driveFileId:driveUpload.fileId||&quot;&quot;,pages:pdf.numPages,earnedAmount:Math.max(1,Math.ceil(pdf.numPages/5)),uploadedAt:Date.now()},&quot;*&quot;);}catch(postErr){console.warn(&quot;Earning record notification failed&quot;,postErr);}
   outputName=driveName;
   progress(100,&quot;Google Drive Upload सफल!&quot;,`File: ${driveName} · Size: ${(finalBytes.length/1048576).toFixed(2)} MB`);
   showUploadStatus(&quot;सफलतापूर्वक Google Drive पर upload हो गई। File: &quot;+driveName,true);
@@ -3324,43 +3311,6 @@ $(&quot;make&quot;).onclick=async()=&gt;{
   progress(0,&quot;काम पूरा नहीं हो सका&quot;,m);showUploadStatus(m,false);alert(m);
  }finally{$(&quot;make&quot;).disabled=false}
 };
-$(&quot;download&quot;).onclick=()=&gt;{
- if(!outputUrl||!finalPdfBlob)return;
- const a=document.createElement(&quot;a&quot;);a.href=outputUrl;a.download=outputName;
- a.style.display=&quot;none&quot;;document.body.appendChild(a);a.click();a.remove();
- // Show the warning/actions card immediately after triggering the download.
- $(&quot;shareModal&quot;).style.display=&quot;flex&quot;;
-};
-$(&quot;closeModal&quot;).onclick=()=&gt;$(&quot;shareModal&quot;).style.display=&quot;none&quot;;
-$(&quot;shareModal&quot;).addEventListener(&quot;click&quot;,e=&gt;{if(e.target===$(&quot;shareModal&quot;))$(&quot;shareModal&quot;).style.display=&quot;none&quot;});
-$(&quot;viewPdf&quot;).onclick=()=&gt;{
- if(!outputUrl)return;
- const w=window.open(outputUrl,&quot;_blank&quot;);
- if(!w)alert(&quot;PDF देखने के लिए browser में Pop-ups की अनुमति दें या डाउनलोड की गई PDF खोलें।&quot;);
-};
-$(&quot;sendPdf&quot;).onclick=async()=&gt;{
- if(!finalPdfBlob)return;
- const file=new File([finalPdfBlob],outputName,{type:&quot;application/pdf&quot;,lastModified:Date.now()});
- const shareData={files:[file],title:&quot;Diploma Engineers PDF&quot;,text:&quot;Diploma Engineers PDF — कृपया प्राप्त PDF देखें।&quot;};
- try{
-  // File sharing must be invoked directly from this button tap so Android/iOS can open the native share sheet.
-  if(typeof navigator.share===&quot;function&quot;){
-   if(typeof navigator.canShare===&quot;function&quot; &amp;&amp; !navigator.canShare(shareData)){
-    alert(&quot;इस browser में PDF file sharing समर्थित नहीं है। कृपया Chrome के नवीनतम version में खोलें।&quot;);
-    return;
-   }
-   await navigator.share(shareData);
-  }else{
-   alert(&quot;इस browser में PDF Share समर्थित नहीं है। कृपया इस HTML को Android Chrome में खोलें और फिर Send PDF दबाएँ।&quot;);
-  }
- }catch(err){
-  if(err &amp;&amp; err.name!==&quot;AbortError&quot;){
-   console.error(&quot;PDF share failed:&quot;,err);
-   alert(&quot;PDF शेयर नहीं हो सकी। कृपया Chrome में दोबारा कोशिश करें।&quot;);
-  }
- }
-};
-window.addEventListener(&quot;beforeunload&quot;,()=&gt;{if(outputUrl)URL.revokeObjectURL(outputUrl)});
 &lt;/script&gt;&lt;/body&gt;&lt;/html&gt;" ></iframe>
 </div>
 <!-- HOME PAGE -->
@@ -4473,13 +4423,52 @@ window.addEventListener(&quot;beforeunload&quot;,()=&gt;{if(outputUrl)URL.revoke
 </div>
 </div>
 </div>
-<!-- EARNING SUMMARY / PROFILE OVERLAYS -->
+<!-- EARNING GUIDE / SUMMARY / PROFILE OVERLAYS -->
+<div class="de-earning-overlay" id="deEarningGuideOverlay" aria-hidden="true">
+ <section class="de-earning-sheet de-guide-sheet">
+  <button class="de-earning-close" onclick="closeDEEarningOverlays()" aria-label="Close"><i class="fas fa-xmark"></i></button>
+  <div class="de-guide-kicker"><i class="fas fa-shield-halved"></i> DIPLOMA ENGINEERS · EARNING POLICY</div>
+  <h2>📘 PDF Create & Upload Guide</h2>
+  <div id="deEarningGuideMessage" class="de-guide-message">🚀 DIPLOMA ENGINEERS – PDF EARNING GUIDE
+
+📄 PDF कैसे तैयार और Upload करें
+1️⃣ App के Earning section में जाएँ।
+2️⃣ सही Branch, Year, Semester और Subject चुनें।
+3️⃣ अपनी बनाई हुई original और साफ PDF तैयार करके एक ही बार में Upload करें।
+4️⃣ Upload के बाद Admin आपकी PDF जाँचकर approve या reject करेगा।
+
+💰 Earning Rate
+• 5 pages या उससे कम = ₹1
+• हर 5 pages पर ₹1 (उदाहरण: 25 pages = ₹5)
+• गणना अगले 5-page block के अनुसार होगी।
+
+⚠️ बहुत जरूरी नियम
+• केवल आपकी खुद की बनाई हुई original PDF मान्य है।
+• Diploma Engineers App, हमारे Telegram या किसी अन्य platform से ली/कॉपी की गई PDF upload न करें।
+• Copyright उल्लंघन, चोरी की सामग्री, गलत जानकारी या किसी भी तरह की illegal सामग्री मिलने पर PDF reject हो सकती है और आपका Earning Account block किया जा सकता है।
+• एक ही PDF को बार-बार upload न करें।
+
+🏦 Withdrawal नियम
+• Withdrawal के लिए कम-से-कम ₹1,000 approved balance होना जरूरी है।
+• अपना सही UPI ID भरकर Withdraw Request भेजें।
+• Request Admin Panel में जाएगी। Payment verify होने के बाद सामान्यतः 24 घंटे के भीतर आपके UPI में भेजी जाएगी।
+• Admin द्वारा Paid mark करने के बाद ही withdrawn amount आपके available Total Earnings से घटेगी।
+
+🙏 कृपया सभी नियमों का पालन करें। Diploma Engineers आपके original educational contribution का स्वागत करता है।</div>
+  <div class="de-guide-actions"><button type="button" onclick="copyDEEarningGuide()"><i class="fas fa-copy"></i> Copy Message</button><button type="button" onclick="shareDEEarningGuide()"><i class="fas fa-share-nodes"></i> Share Guide</button></div>
+ </section>
+</div>
 <div class="de-earning-overlay" id="deEarningSummaryOverlay" aria-hidden="true">
  <section class="de-earning-sheet">
   <button class="de-earning-close" onclick="closeDEEarningOverlays()" aria-label="Close"><i class="fas fa-xmark"></i></button>
   <h2><i class="fas fa-wallet"></i> My Earnings</h2>
-  <div class="de-earning-total"><small>Approved earnings</small><strong id="deEarningTotal">₹0</strong><span id="deEarningBreakdown">Pending ₹0 · Rejected ₹0</span></div>
-  <div id="deEarningSubmissionList" class="de-earning-list"><p>Loading submissions…</p></div>
+  <div class="de-earning-total"><small>Available Total Earnings</small><strong id="deEarningTotal">₹0</strong><span id="deEarningWithdrawHint">Verified PDF earnings</span></div>
+  <div class="de-withdraw-card">
+   <label for="deEarningWithdrawUpi">UPI ID for Withdrawal</label>
+   <input id="deEarningWithdrawUpi" class="de-earning-input" placeholder="example@upi" autocomplete="off">
+   <button type="button" id="deEarningWithdrawBtn" class="de-earning-withdraw-btn" onclick="requestDEEarningWithdrawal()" disabled><i class="fas fa-wallet"></i> Withdraw (Minimum ₹1,000)</button>
+   <small id="deEarningWithdrawStatus">₹1,000 approved balance होने पर Withdraw सक्रिय होगा।</small>
+  </div>
  </section>
 </div>
 <div class="de-earning-overlay" id="deEarningProfileOverlay" aria-hidden="true">
@@ -4487,15 +4476,16 @@ window.addEventListener(&quot;beforeunload&quot;,()=&gt;{if(outputUrl)URL.revoke
   <button class="de-earning-close" onclick="closeDEEarningOverlays()" aria-label="Close"><i class="fas fa-xmark"></i></button>
   <h2>Student Profile</h2>
   <div class="de-earning-profile-head"><img id="deEarningProfileImage" src="" alt="Student profile"><strong id="deEarningProfileName">Student</strong></div>
+  <div class="de-profile-earning-stats" aria-live="polite">
+   <div class="de-profile-stat pending"><small>Pending</small><strong id="deProfilePendingCount">0</strong><span>जाँच बाकी</span></div>
+   <div class="de-profile-stat verified"><small>Verified</small><strong id="deProfileVerifiedCount">0</strong><span>Approved PDFs</span></div>
+   <div class="de-profile-stat rejected"><small>Rejected</small><strong id="deProfileRejectedCount">0</strong><span>Reject PDFs</span></div>
+  </div>
+  <div class="de-profile-submission-wrap"><h3>PDF Submission Status</h3><div id="deProfileSubmissionList" class="de-profile-submission-list"><div class="de-earning-empty">Loading status…</div></div></div>
   <label class="de-earning-label" for="deEarningUpi">UPI ID (आप स्वयं भरें)</label>
   <input id="deEarningUpi" class="de-earning-input" placeholder="example@upi" autocomplete="off">
   <button class="de-earning-save" onclick="saveDEEarningUPI()">Save UPI ID</button>
-  <div class="de-earning-filter" id="deEarningStatusFilters">
-   <button class="active" data-status="all" onclick="filterDEEarningSubmissions('all')">All</button>
-   <button data-status="verified" onclick="filterDEEarningSubmissions('verified')">Verified</button>
-   <button data-status="rejected" onclick="filterDEEarningSubmissions('rejected')">Rejected</button>
-  </div>
-  <div id="deEarningProfileSubmissionList" class="de-earning-list"></div>
+
  </section>
 </div>
 <!-- BOTTOM NAVIGATION BAR -->
@@ -13344,7 +13334,7 @@ body:has(#earningPage.active-page) .bottom-nav{display:none!important;}
 .navbar.earning-mode #earningHeaderActions{display:flex!important}
 .navbar.earning-mode .nav-left{width:auto!important;flex:1}
 .earning-header-btn{width:38px;height:38px;border:0;border-radius:50%;display:grid;place-items:center;font-size:18px;cursor:pointer}
-.earning-money-btn{background:#fff7df;color:#b77900}.earning-profile-btn{background:#eef4ff;color:#2563eb;overflow:hidden}
+.earning-money-btn{background:#fff7df;color:#b77900}.earning-guide-btn{background:#e0f2fe;color:#0369a1}.earning-profile-btn{background:#eef4ff;color:#2563eb;overflow:hidden}
 .de-earning-overlay{display:none;position:fixed;inset:0;z-index:2147482000;background:#0f172a88;align-items:flex-end;justify-content:center;padding:12px}
 .de-earning-overlay.show{display:flex}
 .de-earning-sheet{position:relative;width:min(100%,560px);max-height:88dvh;overflow:auto;background:#fff;border-radius:24px;padding:22px 18px 26px;box-shadow:0 20px 60px #0003}
@@ -13352,7 +13342,9 @@ body:has(#earningPage.active-page) .bottom-nav{display:none!important;}
 .de-earning-close{position:absolute;right:14px;top:14px;width:36px;height:36px;border:0;border-radius:50%;background:#f1f5f9;font-size:17px}
 .de-earning-total{padding:18px;border-radius:17px;background:linear-gradient(135deg,#1d4ed8,#3b82f6);color:#fff;display:flex;flex-direction:column;gap:5px}
 .de-earning-total small{opacity:.85}.de-earning-total strong{font-size:34px}.de-earning-total span{font-size:12px;opacity:.9}
-.de-earning-list{display:grid;gap:10px;margin-top:15px}
+.de-withdraw-card{margin-top:14px;padding:15px;border:1px solid #dbeafe;background:#f8fbff;border-radius:16px;display:grid;gap:9px}.de-withdraw-card label{font-size:12px;font-weight:900;color:#1e293b}.de-withdraw-card small{font-size:11px;color:#64748b;line-height:1.5}.de-earning-withdraw-btn{border:0;border-radius:12px;background:linear-gradient(135deg,#16a34a,#15803d);color:white;padding:13px;font-weight:900}.de-earning-withdraw-btn:disabled{background:#94a3b8;cursor:not-allowed;opacity:.8}
+.de-guide-sheet{max-height:90dvh}.de-guide-kicker{font-size:10px;letter-spacing:.08em;font-weight:900;color:#0369a1;background:#e0f2fe;border-radius:30px;padding:8px 11px;display:inline-flex;gap:7px;margin:0 40px 14px 0}.de-guide-message{white-space:pre-wrap;background:linear-gradient(145deg,#f8fbff,#eef6ff);border:1px solid #dbeafe;border-radius:16px;padding:15px;color:#1e293b;font-size:13px;line-height:1.75;max-height:58dvh;overflow:auto}.de-guide-actions{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-top:13px}.de-guide-actions button{border:0;border-radius:12px;padding:12px 8px;background:#1d4ed8;color:#fff;font-weight:850}.de-guide-actions button+button{background:#0f766e}
+.de-earning-list{display:none!important}
 .de-earning-item{padding:13px;border:1px solid #e2e8f0;border-radius:14px;background:#fff}
 .de-earning-item-head{display:flex;justify-content:space-between;gap:10px;font-size:13px;font-weight:800}
 .de-earning-item p{margin:6px 0 0;color:#64748b;font-size:12px}
@@ -13364,6 +13356,12 @@ body:has(#earningPage.active-page) .bottom-nav{display:none!important;}
 .de-earning-label{font-size:12px;font-weight:800;display:block;margin-bottom:7px}
 .de-earning-input{width:100%;padding:13px;border:1px solid #cbd5e1;border-radius:12px;font-size:14px}
 .de-earning-save{width:100%;border:0;border-radius:12px;background:#2563eb;color:#fff;padding:13px;margin-top:10px;font-weight:800}
+.de-profile-earning-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:4px 0 18px}
+.de-profile-stat{border:1px solid #e2e8f0;border-radius:13px;padding:11px 8px;display:flex;flex-direction:column;gap:3px;min-width:0}
+.de-profile-stat small{font-size:11px;font-weight:900}.de-profile-stat strong{font-size:25px;line-height:1.2}.de-profile-stat span{font-size:10px;color:#64748b}
+.de-profile-stat.pending{background:#fffbeb;border-color:#fde68a;color:#92400e}.de-profile-stat.verified{background:#f0fdf4;border-color:#bbf7d0;color:#166534}.de-profile-stat.rejected{background:#fff1f2;border-color:#fecdd3;color:#9f1239}
+.de-profile-submission-wrap{margin:0 0 20px}.de-profile-submission-wrap h3{font-size:14px;font-weight:900;color:#15233b;margin:0 0 9px}
+.de-profile-submission-list{display:flex;flex-direction:column;gap:8px}.de-profile-submission{border:1px solid #e2e8f0;border-radius:12px;padding:11px;background:#fff}.de-profile-submission-top{display:flex;align-items:flex-start;justify-content:space-between;gap:8px}.de-profile-submission-title{font-size:12px;font-weight:850;color:#1e293b;overflow-wrap:anywhere}.de-profile-submission-meta{font-size:11px;color:#64748b;margin-top:5px}.de-profile-reason{margin-top:8px;padding:8px 9px;border-radius:9px;background:#fff1f2;color:#9f1239;font-size:11px;line-height:1.5;overflow-wrap:anywhere}.de-profile-status{font-size:9px;font-weight:900;text-transform:uppercase;padding:4px 7px;border-radius:20px;white-space:nowrap;background:#fef3c7;color:#92400e}.de-profile-status.verified{background:#dcfce7;color:#166534}.de-profile-status.rejected{background:#fee2e2;color:#991b1b}
 .de-earning-filter{display:flex;gap:8px;overflow-x:auto;margin-top:20px;padding-bottom:5px}
 .de-earning-filter button{flex:0 0 auto;border:1px solid #dbe3ef;border-radius:30px;background:#f8fafc;padding:9px 18px;font-weight:800;color:#475569}
 .de-earning-filter button.active{background:#2563eb;color:#fff;border-color:#2563eb}
@@ -13377,7 +13375,7 @@ import {getDatabase,ref,get,set,update,onValue,push} from "https://www.gstatic.c
 const cfg={apiKey:"AIzaSyCxe9H7zSxJQzgM8bN_UAdOnDHr5myH6CQ",authDomain:"diploma-app-9a378.firebaseapp.com",databaseURL:"https://diploma-app-9a378-default-rtdb.firebaseio.com",projectId:"diploma-app-9a378",storageBucket:"diploma-app-9a378.firebasestorage.app",messagingSenderId:"160233059797",appId:"1:160233059797:web:be38130ed64f8bd0afb95c"};
 const app=getApps().find(a=>a.options?.projectId===cfg.projectId)||initializeApp(cfg,"deEarningUi");
 const auth=getAuth(app),db=getDatabase(app);
-let uid="",profile={},submissions={},activeFilter="all";
+let uid="",profile={},submissions={},withdrawals={},activeFilter="all";
 const $=id=>document.getElementById(id);
 const safe=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 function sendIdentity(){const f=$("deEarningPdfMakerFrame");if(f?.contentWindow&&uid)f.contentWindow.postMessage({type:"DE_EARNING_STUDENT",uid,name:profile.name||auth.currentUser?.displayName||"Student"},"*");}
@@ -13400,6 +13398,7 @@ onAuthStateChanged(auth,async user=>{
  onValue(ref(db,`users/${uid}`),s=>{profile=s.val()||{};$("deEarningProfileName").textContent=profile.name||user.displayName||"Student";$("deEarningProfileImage").src=profile.profilePic||user.photoURL||"";$("deEarningUpi").value=profile.upiId||"";sendIdentity();});
  const isAdmin=uid==="0wUQgXKdvCTbCBOo369OL2r9dj23";
  window.__deEarningAdmin=isAdmin;
+ onValue(ref(db,`earningWithdrawals/${uid}`),s=>{withdrawals=s.val()||{};renderLists();});
  onValue(ref(db,isAdmin?"earningSubmissions":`earningSubmissions/${uid}`),s=>{
    const raw=s.val()||{};
    if(isAdmin){submissions={};Object.entries(raw).forEach(([student,items])=>Object.entries(items||{}).forEach(([id,x])=>{submissions[id]={...x,id:x.id||id,uid:x.uid||student};}));}
@@ -13412,21 +13411,44 @@ function itemHtml(x){
  return `<article class="de-earning-item"><div class="de-earning-item-head"><span>${safe(x.subject||x.fileName||"PDF")}</span><span class="de-earning-status ${st}">${safe(st)}</span></div><p>${safe(x.branch||"")} · Sem ${safe(x.semester||"—")} · ${Number(x.pages||0)} uploaded pages</p><p>Potential earning: ₹${amount} ${st==="verified"?"· Approved":""}</p>${st==="rejected"?`<p style="color:#b91c1c;font-weight:700">Reason: ${safe(x.rejectionMessage||"Admin ने PDF reject की है।")}</p>`:""}${window.__deEarningAdmin?`<div style="display:flex;gap:8px;margin-top:10px"><button onclick="adminDEEarningStatus('${safe(x.uid)}','${safe(x.id)}','verified')" style="flex:1;background:#16a34a;color:white;border:0;border-radius:9px;padding:9px">Verify</button><button onclick="adminDEEarningReject('${safe(x.uid)}','${safe(x.id)}')" style="flex:1;background:#dc2626;color:white;border:0;border-radius:9px;padding:9px">Reject</button></div>`:""}</article>`;
 }
 function renderLists(){
- const vals=Object.values(submissions||{}).sort((a,b)=>Number(b.uploadedAt||0)-Number(a.uploadedAt||0));
- const verified=vals.filter(x=>x.status==="verified").reduce((a,x)=>a+Number(x.earnedAmount||Math.floor(Number(x.pages||0)/5)),0);
- const pending=vals.filter(x=>(x.status||"pending")==="pending").reduce((a,x)=>a+Number(x.earnedAmount||Math.floor(Number(x.pages||0)/5)),0);
- const rejected=vals.filter(x=>x.status==="rejected").reduce((a,x)=>a+Number(x.earnedAmount||Math.floor(Number(x.pages||0)/5)),0);
- $("deEarningTotal").textContent="₹"+verified;$("deEarningBreakdown").textContent=`Pending ₹${pending} · Rejected ₹${rejected}`;
- const html=vals.length?vals.map(itemHtml).join(""):'<div class="de-earning-empty">अभी कोई PDF submission नहीं है।</div>';
- $("deEarningSubmissionList").innerHTML=html;
- const filtered=activeFilter==="all"?vals:vals.filter(x=>x.status===activeFilter);
- $("deEarningProfileSubmissionList").innerHTML=filtered.length?filtered.map(itemHtml).join(""):'<div class="de-earning-empty">इस category में कोई PDF नहीं है।</div>';
+ const vals=Object.values(submissions||{}).sort((a,b)=>Number(b.uploadedAt||b.createdAt||0)-Number(a.uploadedAt||a.createdAt||0));
+ const normalized=x=>String(x.status||"pending").toLowerCase();
+ const pending=vals.filter(x=>normalized(x)==="pending").length;
+ const verifiedItems=vals.filter(x=>normalized(x)==="verified");
+ const rejectedItems=vals.filter(x=>normalized(x)==="rejected");
+ const verified=verifiedItems.reduce((a,x)=>a+Number(x.earnedAmount||Math.max(1,Math.ceil(Number(x.pages||0)/5))),0);
+ const withdrawalRows=Object.values(withdrawals||{});
+ const paid=withdrawalRows.filter(x=>String(x.status||'pending').toLowerCase()==='paid').reduce((a,x)=>a+Number(x.amount||0),0);
+ const pendingRequest=withdrawalRows.find(x=>String(x.status||'').toLowerCase()==='pending');
+ const available=Math.max(0,verified-paid);
+ $("deEarningTotal").textContent="₹"+available;
+ const upiField=$("deEarningWithdrawUpi");if(upiField&&!upiField.value)upiField.value=profile.upiId||"";
+ const wBtn=$("deEarningWithdrawBtn"),wHint=$("deEarningWithdrawHint"),wStatus=$("deEarningWithdrawStatus");
+ if(wBtn){wBtn.disabled=available<1000||!!pendingRequest;wBtn.innerHTML=pendingRequest?'<i class="fas fa-clock"></i> Withdrawal Pending':'<i class="fas fa-wallet"></i> Withdraw (Minimum ₹1,000)';}
+ if(wHint)wHint.textContent=pendingRequest?`₹${Number(pendingRequest.amount||0)} withdrawal request Admin review में है।`:paid?`Paid withdrawals: ₹${paid}`:'Verified PDF earnings';
+ if(wStatus)wStatus.textContent=pendingRequest?`आपकी ₹${Number(pendingRequest.amount||0)} की request भेज दी गई है। Admin payment के बाद balance update होगा।`:available>=1000?'आपका balance withdrawal के लिए eligible है।':'₹1,000 approved balance होने पर Withdraw सक्रिय होगा।';
+ $("deProfilePendingCount").textContent=String(pending);
+ $("deProfileVerifiedCount").textContent=String(verifiedItems.length);
+ $("deProfileRejectedCount").textContent=String(rejectedItems.length);
+ const list=$("deProfileSubmissionList");
+ if(!vals.length){list.innerHTML='<div class="de-earning-empty">अभी कोई PDF submit नहीं की गई है।</div>';return;}
+ list.innerHTML=vals.map(x=>{
+  const st=normalized(x),label=st==="verified"?"Verified":st==="rejected"?"Rejected":"Pending";
+  const title=safe(x.subject||x.fileName||"PDF Submission");
+  const meta=[x.branch||"",x.semester?`Sem ${safe(x.semester)}`:"",`${Number(x.pages||0)} pages`].filter(Boolean).join(" · ");
+  const reason=st==="rejected"?`<div class="de-profile-reason"><b>Admin का कारण:</b> ${safe(x.rejectionMessage||"कारण उपलब्ध नहीं है।")}</div>`:"";
+  return `<article class="de-profile-submission"><div class="de-profile-submission-top"><div class="de-profile-submission-title">${title}</div><span class="de-profile-status ${st}">${label}</span></div><div class="de-profile-submission-meta">${meta||"PDF submission"}</div>${reason}</article>`;
+ }).join("");
 }
 window.openDEStudentEarnings=()=>{$("deEarningSummaryOverlay").classList.add("show");$("deEarningSummaryOverlay").setAttribute("aria-hidden","false");};
 window.openDEStudentEarningProfile=()=>{$("deEarningProfileOverlay").classList.add("show");$("deEarningProfileOverlay").setAttribute("aria-hidden","false");};
 window.closeDEEarningOverlays=()=>document.querySelectorAll(".de-earning-overlay").forEach(x=>{x.classList.remove("show");x.setAttribute("aria-hidden","true");});
+window.openDEEarningGuide=()=>{$("deEarningGuideOverlay").classList.add("show");$("deEarningGuideOverlay").setAttribute("aria-hidden","false");};
+window.copyDEEarningGuide=async()=>{const t=$("deEarningGuideMessage").innerText;try{await navigator.clipboard.writeText(t);alert("Earning Guide copy हो गई।");}catch(e){alert("Copy नहीं हो सकी। कृपया message को select करके copy करें।");}};
+window.shareDEEarningGuide=async()=>{const t=$("deEarningGuideMessage").innerText;if(navigator.share){try{await navigator.share({title:"Diploma Engineers PDF Earning Guide",text:t});}catch(e){}}else{await window.copyDEEarningGuide();}};
+window.requestDEEarningWithdrawal=async()=>{const amount=Math.max(0,Number($("deEarningTotal").textContent.replace(/[^0-9.]/g,''))||0),upi=$("deEarningWithdrawUpi").value.trim();if(amount<1000){alert("Withdrawal के लिए कम-से-कम ₹1,000 approved balance जरूरी है।");return;}if(!/^[\w.-]+@[\w.-]+$/.test(upi)){alert("कृपया सही UPI ID भरें।");return;}const existing=Object.values(withdrawals||{}).some(x=>String(x.status||'').toLowerCase()==='pending');if(existing){alert("आपकी एक withdrawal request पहले से Pending है।");return;}const btn=$("deEarningWithdrawBtn");btn.disabled=true;try{await update(ref(db,`users/${uid}`),{upiId:upi});const key=push(ref(db,`earningWithdrawals/${uid}`)).key;await set(ref(db,`earningWithdrawals/${uid}/${key}`),{uid,studentName:profile.name||auth.currentUser?.displayName||"Student",email:auth.currentUser?.email||"",upiId:upi,amount,status:"pending",requestedAt:Date.now()});alert("Withdrawal request Admin Panel में भेज दी गई है। Payment सामान्यतः 24 घंटे के भीतर UPI पर किया जाएगा।");}catch(e){alert("Withdrawal request नहीं भेजी जा सकी: "+(e.message||e));}finally{renderLists();}};
 window.saveDEEarningUPI=async()=>{const v=$("deEarningUpi").value.trim();if(v&&!/^[\w.-]+@[\w.-]+$/.test(v)){alert("Valid UPI ID भरें।");return;}try{await update(ref(db,`users/${uid}`),{upiId:v});alert("UPI ID save हो गई।");}catch(e){alert("UPI ID save नहीं हुई: "+e.message);}};
-window.filterDEEarningSubmissions=(v)=>{activeFilter=v;document.querySelectorAll("#deEarningStatusFilters button").forEach(b=>b.classList.toggle("active",b.dataset.status===v));renderLists();};
+
 window.__deEarningAdmin=false;
 window.adminDEEarningStatus=async(student,id,status)=>{if(!window.__deEarningAdmin)return;await update(ref(db,`earningSubmissions/${student}/${id}`),{status,verifiedAt:Date.now(),rejectionMessage:""});};
 window.adminDEEarningReject=async(student,id)=>{if(!window.__deEarningAdmin)return;const reason=prompt("Rejection reason लिखें:");if(!reason?.trim())return;await update(ref(db,`earningSubmissions/${student}/${id}`),{status:"rejected",rejectionMessage:reason.trim(),rejectedAt:Date.now()});};

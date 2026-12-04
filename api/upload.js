@@ -1,5 +1,5 @@
 const { google } = require("googleapis");
-const formidable = require("formidable");
+const { formidable } = require("formidable");
 const fs = require("fs");
 const path = require("path");
 
@@ -11,6 +11,7 @@ module.exports.config = {
 
 async function uploadHandler(req, res) {
 
+    // Only POST requests allowed
     if (req.method !== "POST") {
         return res.status(405).json({
             success: false,
@@ -22,6 +23,7 @@ async function uploadHandler(req, res) {
 
     try {
 
+        // Check required environment variables
         const requiredVariables = [
             "GOOGLE_CLIENT_ID",
             "GOOGLE_CLIENT_SECRET",
@@ -32,10 +34,13 @@ async function uploadHandler(req, res) {
 
         for (const variable of requiredVariables) {
             if (!process.env[variable]) {
-                throw new Error("Missing configuration: " + variable);
+                throw new Error(
+                    "Missing configuration: " + variable
+                );
             }
         }
 
+        // Formidable configuration
         const form = formidable({
             multiples: false,
             maxFiles: 1,
@@ -44,8 +49,10 @@ async function uploadHandler(req, res) {
             keepExtensions: true
         });
 
+        // Parse uploaded form
         const [fields, files] = await form.parse(req);
 
+        // Get uploaded PDF
         uploadedFile = Array.isArray(files.file)
             ? files.file[0]
             : files.file;
@@ -57,6 +64,7 @@ async function uploadHandler(req, res) {
             });
         }
 
+        // Check file extension
         const filename = uploadedFile.originalFilename || "";
 
         if (path.extname(filename).toLowerCase() !== ".pdf") {
@@ -66,6 +74,7 @@ async function uploadHandler(req, res) {
             });
         }
 
+        // Verify PDF signature
         const fd = fs.openSync(uploadedFile.filepath, "r");
         const signature = Buffer.alloc(5);
 
@@ -82,6 +91,7 @@ async function uploadHandler(req, res) {
             });
         }
 
+        // Google OAuth authentication
         const auth = new google.auth.OAuth2(
             process.env.GOOGLE_CLIENT_ID,
             process.env.GOOGLE_CLIENT_SECRET,
@@ -92,22 +102,26 @@ async function uploadHandler(req, res) {
             refresh_token: process.env.GOOGLE_REFRESH_TOKEN
         });
 
+        // Google Drive API
         const drive = google.drive({
             version: "v3",
             auth
         });
 
+        // Safe filename
         const safeFilename = filename
             .replace(/[^\w.\- ]/g, "_")
             .substring(0, 150);
 
+        // Upload PDF to Google Drive
         const result = await drive.files.create({
 
             requestBody: {
                 name: safeFilename,
                 parents: [
                     process.env.GOOGLE_DRIVE_FOLDER_ID
-                ]
+                ],
+                mimeType: "application/pdf"
             },
 
             media: {
@@ -119,9 +133,11 @@ async function uploadHandler(req, res) {
 
         });
 
+        // Success response
         return res.status(200).json({
             success: true,
             message: "PDF uploaded successfully!",
+
             file: {
                 id: result.data.id,
                 name: result.data.name,
@@ -132,7 +148,9 @@ async function uploadHandler(req, res) {
 
     } catch (error) {
 
+        // Detailed server-side logging
         console.error("Drive Upload Error:", error.message);
+        console.error(error.stack || error);
 
         return res.status(500).json({
             success: false,
@@ -141,18 +159,18 @@ async function uploadHandler(req, res) {
 
     } finally {
 
+        // Delete temporary uploaded file
         if (uploadedFile?.filepath) {
             try {
                 fs.unlinkSync(uploadedFile.filepath);
-            } catch (_) {}
+            } catch (cleanupError) {
+                console.error(
+                    "Temporary file cleanup error:",
+                    cleanupError.message
+                );
+            }
         }
     }
 }
 
 module.exports = uploadHandler;
-
-module.exports.config = {
-    api: {
-        bodyParser: false
-    }
-};

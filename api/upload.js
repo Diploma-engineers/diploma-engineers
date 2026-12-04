@@ -1,4 +1,3 @@
-?variant="standard" id="63821" title="Updated api/upload.js"
 const { google } = require("googleapis");
 
 const MAX_FILE_SIZE = 5 * 1024 * 1024 * 1024; // 5 GB
@@ -15,7 +14,7 @@ async function uploadHandler(req, res) {
 
     try {
 
-        // Check required environment variables
+        // Required environment variables
         const requiredVariables = [
             "GOOGLE_CLIENT_ID",
             "GOOGLE_CLIENT_SECRET",
@@ -35,7 +34,7 @@ async function uploadHandler(req, res) {
             }
         }
 
-        // Get request data
+        // Read request data
         const {
             fileName,
             size,
@@ -49,8 +48,8 @@ async function uploadHandler(req, res) {
 
         // Validate filename
         if (
-            !fileName ||
             typeof fileName !== "string" ||
+            !fileName.trim() ||
             !fileName.toLowerCase().endsWith(".pdf")
         ) {
             return res.status(400).json({
@@ -67,12 +66,13 @@ async function uploadHandler(req, res) {
         ) {
             return res.status(400).json({
                 success: false,
-                message: "PDF size must be between 1 byte and 5 GB."
+                message: "PDF size must be greater than 0 and no more than 5 GB."
             });
         }
 
-        // Clean filename
+        // Sanitize filename
         const safeFilename = fileName
+            .trim()
             .replace(/[^\w.\- ]/g, "_")
             .substring(0, 180);
 
@@ -87,7 +87,7 @@ async function uploadHandler(req, res) {
             refresh_token: process.env.GOOGLE_REFRESH_TOKEN
         });
 
-        // Get Google access token
+        // Generate Google access token
         const tokenResponse = await auth.getAccessToken();
 
         const accessToken = tokenResponse && tokenResponse.token;
@@ -96,7 +96,7 @@ async function uploadHandler(req, res) {
             throw new Error("Google authentication failed. Access token not received.");
         }
 
-        // Prepare file metadata
+        // Prepare PDF description
         const description = [
             "Uploaded through Diploma Engineers",
             "Branch: " + (branch || "Not specified"),
@@ -141,9 +141,9 @@ async function uploadHandler(req, res) {
             );
 
             throw new Error(
-                "Google Drive upload session failed. HTTP " +
+                "Google Drive session creation failed. HTTP " +
                 driveResponse.status +
-                ". Check OAuth permissions and Drive folder access."
+                ". Check OAuth permissions, Drive API and folder access."
             );
         }
 
@@ -151,19 +151,23 @@ async function uploadHandler(req, res) {
         const uploadUrl = driveResponse.headers.get("location");
 
         if (!uploadUrl) {
-            throw new Error("Google Drive did not return an upload URL.");
+            throw new Error(
+                "Google Drive did not return a resumable upload URL."
+            );
         }
 
-        // Send upload session to browser
+        // Return upload session to browser
         return res.status(200).json({
             success: true,
             message: "Google Drive upload session created successfully.",
-            uploadUrl: uploadUrl
+            uploadUrl: uploadUrl,
+            fileName: safeFilename,
+            fileSize: fileSize
         });
 
     } catch (error) {
 
-        // Detailed server-side logging
+        // Server-side error logging
         console.error("Drive Upload Error:", error.message);
         console.error(error.stack || error);
 

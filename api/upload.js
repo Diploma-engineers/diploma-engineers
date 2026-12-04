@@ -6,6 +6,8 @@ async function uploadHandler(req, res) {
 
     // Only POST requests allowed
     if (req.method !== "POST") {
+        res.setHeader("Allow", "POST");
+
         return res.status(405).json({
             success: false,
             message: "Method not allowed"
@@ -14,7 +16,7 @@ async function uploadHandler(req, res) {
 
     try {
 
-        // Required environment variables
+        // Check required environment variables
         const requiredVariables = [
             "GOOGLE_CLIENT_ID",
             "GOOGLE_CLIENT_SECRET",
@@ -24,8 +26,13 @@ async function uploadHandler(req, res) {
         ];
 
         for (const variable of requiredVariables) {
+
             if (!process.env[variable]) {
-                console.error("Missing environment variable:", variable);
+
+                console.error(
+                    "Missing environment variable:",
+                    variable
+                );
 
                 return res.status(500).json({
                     success: false,
@@ -34,7 +41,9 @@ async function uploadHandler(req, res) {
             }
         }
 
-        // Read request data
+        // Read JSON request data
+        const body = req.body || {};
+
         const {
             fileName,
             size,
@@ -42,9 +51,7 @@ async function uploadHandler(req, res) {
             year,
             semester,
             title
-        } = req.body || {};
-
-        const fileSize = Number(size);
+        } = body;
 
         // Validate filename
         if (
@@ -52,6 +59,7 @@ async function uploadHandler(req, res) {
             !fileName.trim() ||
             !fileName.toLowerCase().endsWith(".pdf")
         ) {
+
             return res.status(400).json({
                 success: false,
                 message: "Please provide a valid PDF filename."
@@ -59,11 +67,14 @@ async function uploadHandler(req, res) {
         }
 
         // Validate file size
+        const fileSize = Number(size);
+
         if (
             !Number.isSafeInteger(fileSize) ||
             fileSize <= 0 ||
             fileSize > MAX_FILE_SIZE
         ) {
+
             return res.status(400).json({
                 success: false,
                 message: "PDF size must be greater than 0 and no more than 5 GB."
@@ -90,10 +101,13 @@ async function uploadHandler(req, res) {
         // Generate Google access token
         const tokenResponse = await auth.getAccessToken();
 
-        const accessToken = tokenResponse && tokenResponse.token;
+        const accessToken =
+            tokenResponse && tokenResponse.token;
 
         if (!accessToken) {
-            throw new Error("Google authentication failed. Access token not received.");
+            throw new Error(
+                "Google authentication failed. Access token not received."
+            );
         }
 
         // Prepare PDF description
@@ -121,9 +135,11 @@ async function uploadHandler(req, res) {
                 body: JSON.stringify({
                     name: safeFilename,
                     mimeType: "application/pdf",
+
                     parents: [
                         process.env.GOOGLE_DRIVE_FOLDER_ID
                     ],
+
                     description: description
                 })
             }
@@ -148,9 +164,18 @@ async function uploadHandler(req, res) {
         }
 
         // Get resumable upload URL
-        const uploadUrl = driveResponse.headers.get("location");
+        const uploadUrl =
+            driveResponse.headers.get("location");
 
         if (!uploadUrl) {
+
+            const responseText = await driveResponse.text();
+
+            console.error(
+                "Google Drive did not return upload URL:",
+                responseText
+            );
+
             throw new Error(
                 "Google Drive did not return a resumable upload URL."
             );
@@ -158,22 +183,36 @@ async function uploadHandler(req, res) {
 
         // Return upload session to browser
         return res.status(200).json({
+
             success: true,
+
             message: "Google Drive upload session created successfully.",
+
             uploadUrl: uploadUrl,
+
             fileName: safeFilename,
+
             fileSize: fileSize
         });
 
     } catch (error) {
 
-        // Server-side error logging
-        console.error("Drive Upload Error:", error.message);
-        console.error(error.stack || error);
+        // Detailed server-side error logging
+        console.error(
+            "Drive Upload Error:",
+            error.message
+        );
+
+        console.error(
+            error.stack || error
+        );
 
         return res.status(500).json({
+
             success: false,
+
             message: error.message || "Upload failed."
+
         });
     }
 }

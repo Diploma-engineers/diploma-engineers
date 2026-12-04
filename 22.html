@@ -4,10 +4,15 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#10213a">
-<title>Diploma Engineers PDF Maker & Google Drive Upload</title>
+<title>PDF Upload | Diploma Engineers</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
 <style>
-*{box-sizing:border-box}body{margin:0;padding:14px;background:#eef3fb;color:#172033;font-family:system-ui,-apple-system,"Segoe UI",sans-serif}
-.app{max-width:680px;margin:12px auto;background:#fff;border:1px solid #dce5f1;border-radius:20px;padding:22px;box-shadow:0 14px 40px #10213a14}
+*{box-sizing:border-box}html,body{margin:0!important;padding:0!important;background:#f7f9fc;color:#172033;font-family:'Poppins',system-ui,sans-serif}
+#header,#footer{margin:0!important;padding:0!important}.app{max-width:680px;margin:12px auto;background:#fff;border:1px solid #dce5f1;border-radius:20px;padding:22px;box-shadow:0 14px 40px #10213a14}
 .head{display:flex;align-items:center;gap:12px;margin-bottom:20px}.mark{width:48px;height:48px;border-radius:14px;background:#10213a;color:white;display:grid;place-items:center;font-weight:800}
 h1{font-size:clamp(21px,4vw,27px);margin:0;color:#10213a}.muted{font-size:13px;color:#64748b;margin-top:4px}
 .drop{border:2px dashed #91a7c8;background:#f8fbff;border-radius:15px;padding:28px 15px;text-align:center;cursor:pointer}
@@ -21,6 +26,7 @@ button:disabled{opacity:.5;cursor:not-allowed}.primary{background:#2563eb;color:
 @media(max-width:500px){.app{padding:17px;border-radius:16px}}
 </style></head>
 <body>
+<div id="header"></div>
 <main class="app">
  <div class="head"><div class="mark">DE</div><div><h1>Diploma Engineers PDF Maker</h1><div class="muted">PDF Maker & Upload</div></div></div>
  <label for="branch" style="display:block;font-size:14px;font-weight:700;margin:14px 0 6px">Select Branch</label>
@@ -35,8 +41,12 @@ button:disabled{opacity:.5;cursor:not-allowed}.primary{background:#2563eb;color:
  <select id="semester" style="display:block;width:100%;padding:12px;border:1px solid #cbd5e1;border-radius:10px;background:white;font:14px system-ui;margin-bottom:12px" required>
   <option value="">Select Semester</option><option value="1">1st Semester</option><option value="2">2nd Semester</option><option value="3">3rd Semester</option><option value="4">4th Semester</option><option value="5">5th Semester</option><option value="6">6th Semester</option>
  </select>
- <label for="documentTitle" style="display:block;font-size:14px;font-weight:700;margin:14px 0 6px">PDF Title (Optional)</label>
- <input id="documentTitle" type="text" placeholder="Enter PDF title" style="display:block;width:100%;padding:12px;border:1px solid #cbd5e1;border-radius:10px;font:14px system-ui;margin-bottom:12px">
+ <label for="category" style="display:block;font-size:14px;font-weight:700;margin:14px 0 6px">Select Category</label>
+ <select id="category" required style="display:block;width:100%;padding:12px;border:1px solid #cbd5e1;border-radius:10px;background:white;font:14px system-ui;margin-bottom:12px">
+  <option value="">Select Category</option><option value="Book">Book</option><option value="Notes">Notes</option><option value="Question Bank">Question Bank</option><option value="Practical File">Practical File</option>
+ </select>
+ <label for="documentTitle" style="display:block;font-size:14px;font-weight:700;margin:14px 0 6px">Subject Name</label>
+ <input id="documentTitle" type="text" placeholder="Enter subject name" required style="display:block;width:100%;padding:12px;border:1px solid #cbd5e1;border-radius:10px;font:14px system-ui;margin-bottom:12px">
  <div class="drop" id="drop"><div style="font-size:34px">📄</div><strong>अपनी Original PDF अपलोड करें</strong><small>यहाँ टैप करके PDF चुनें या फाइल ड्रॉप करें</small></div>
  <input id="pdf" type="file" accept="application/pdf,.pdf">
  <div class="file" id="fileInfo"></div>
@@ -49,6 +59,7 @@ button:disabled{opacity:.5;cursor:not-allowed}.primary{background:#2563eb;color:
  <button class="download" id="download">⬇ तैयार PDF डाउनलोड करें (Optional)</button>
  <div class="note" id="uploadStatus" style="display:none"></div>
 </main>
+<div id="footer"></div>
 
 <div class="modal" id="shareModal" role="dialog" aria-modal="true" aria-labelledby="shareTitle">
  <div class="modal-card">
@@ -62,9 +73,17 @@ button:disabled{opacity:.5;cursor:not-allowed}.primary{background:#2563eb;color:
   <button type="button" id="closeModal" style="background:#f1f5f9;color:#334155;margin-top:12px">बंद करें</button>
  </div>
 </div>
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
 <script>
+async function loadPart(id,file){
+ try{const response=await fetch(file);if(!response.ok)throw new Error(file+" failed: "+response.status);document.getElementById(id).innerHTML=await response.text();}
+ catch(error){console.error("Failed to load "+file,error);}
+}
+loadPart("header","header.html");
+loadPart("footer","footer.html");
+
 const IMAGE_URLS = {
  cover:"https://anubhavfinance.wordpress.com/wp-content/uploads/2026/12/img-20260908-wa0001.jpg",
  endings:[
@@ -152,7 +171,7 @@ function setUploadProgress(percent,label,detail){
 }
 async function createDriveSession(blob,storedName,baseName){
  const res=await fetch("/api/upload",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({
-  fileName:storedName,size:blob.size,branch:$("branch").value,year:$("year").value,semester:$("semester").value,title:baseName
+  fileName:storedName,size:blob.size,branch:$("branch").value,category:$("category").value,subject:$("documentTitle").value,year:$("year").value,semester:$("semester").value,title:baseName
  })});
  let data;try{data=await res.json()}catch(e){throw new Error("Google Drive server से invalid response मिला (HTTP "+res.status+")")}
  if(!res.ok||!data.success)throw new Error(data.message||"Google Drive upload session नहीं बन सका।");
@@ -182,9 +201,12 @@ function uploadDriveChunk(uploadUrl,blob,start,end){
  });
 }
 async function uploadFinalPdfToDrive(blob){
- const originalName=$("pdf").files[0].name.replace(/\.pdf$/i,"");
- const baseName=($("documentTitle").value.trim()||originalName);
- const storedName=baseName.replace(/[^\w.\- ]/g,"_")+"_Diploma_Engineers_Final.pdf";
+ const subject=$("documentTitle").value.trim();
+ const cleanPart=value=>String(value).trim().replace(/\s+/g,"_").replace(/[^\w@.-]/g,"_").replace(/_+/g,"_");
+ const category=$("category").value;
+ const semester="Sem"+$("semester").value;
+ const baseName=[subject,category,semester,"by_@diploma_engineers7"].join("_");
+ const storedName=[cleanPart(subject),cleanPart(category),cleanPart(semester),"by_@diploma_engineers7"].join("_")+".pdf";
  if(blob.size<=0||blob.size>MAX_DRIVE_SIZE)throw new Error("तैयार PDF 5 GB upload limit के बाहर है।");
  setUploadProgress(80,"Google Drive upload session बन रही है…","तैयार PDF Google Drive पर भेजी जा रही है।");
  const uploadUrl=await createDriveSession(blob,storedName,baseName);
@@ -201,7 +223,7 @@ async function uploadFinalPdfToDrive(blob){
 $("make").onclick=async()=>{
  if(!chosen)return;
  if(!window.PDFLib){alert("PDF library लोड नहीं हुई। Internet जाँचें और reload करें।");return}
- if(!$("branch").value||!$("year").value||!$("semester").value){alert("कृपया Branch, Year और Semester चुनें।");return}
+ if(!$("branch").value||!$("year").value||!$("semester").value||!$("category").value||!$("documentTitle").value.trim()){alert("कृपया Branch, Year, Semester, Category और Subject Name भरें।");return}
  $("make").disabled=true;$("download").style.display="none";$("progress").style.display="block";$("uploadStatus").style.display="none";
  try{
   progress(2,"Images डाउनलोड हो रही हैं…","Cover, 4 ending images और logo लोड किए जा रहे हैं।");
@@ -238,10 +260,10 @@ $("make").onclick=async()=>{
   if(!finalBytes)throw new Error("PDF को 22 MB से कम नहीं किया जा सका। छोटी PDF या PC पर कोशिश करें।");
   finalPdfBlob=new Blob([finalBytes],{type:"application/pdf"});
   if(outputUrl)URL.revokeObjectURL(outputUrl);outputUrl=URL.createObjectURL(finalPdfBlob);
-  outputName=chosen.name.replace(/\.pdf$/i,"")+"_Diploma_Engineers_Final.pdf";
   $("download").style.display="block";
   progress(80,"PDF तैयार! अब Google Drive पर upload हो रही है…",`Final PDF: ${(finalBytes.length/1048576).toFixed(2)} MB`);
   const driveName=await uploadFinalPdfToDrive(finalPdfBlob);
+  outputName=driveName;
   progress(100,"Google Drive Upload सफल!",`File: ${driveName} · Size: ${(finalBytes.length/1048576).toFixed(2)} MB`);
   showUploadStatus("सफलतापूर्वक Google Drive पर upload हो गई। File: "+driveName,true);
  }catch(e){

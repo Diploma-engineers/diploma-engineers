@@ -2052,6 +2052,14 @@ body { overflow-x:hidden; }
 #deFounderPermissionWarning button{border:0;border-radius:12px;background:#1d3557;color:#fff;font-weight:800;padding:12px 25px;cursor:pointer}
 @keyframes deFounderWarnIn{from{opacity:0;transform:translateY(12px) scale(.97)}to{opacity:1;transform:translateY(0) scale(1)}}
 </style>
+<style id="deCourseEarningAdminStyles">
+#deCourseEarningPage[hidden]{display:none!important}#deCourseEarningPage{margin:0 0 18px;padding:clamp(13px,2.5vw,22px);border:1px solid #dbeafe;border-radius:20px;background:#fff;box-shadow:0 8px 28px rgba(15,23,42,.05)}
+.de-earning-admin-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:16px 0}.de-earning-admin-stats>div{padding:14px;border:1px solid #e2e8f0;border-radius:13px;background:#f8fafc}.de-earning-admin-stats small{display:block;color:#64748b;font-size:11px;font-weight:800}.de-earning-admin-stats b{display:block;color:#0f172a;font-size:24px;margin-top:4px}
+.de-earning-admin-tabs{display:flex;gap:8px;overflow:auto;padding:4px 0}.de-earning-admin-tabs button{border:1px solid #dbe3ef;border-radius:30px;padding:9px 16px;background:#f8fafc;color:#475569;font-weight:800;white-space:nowrap}.de-earning-admin-tabs button.active{background:#2563eb;color:#fff;border-color:#2563eb}
+.de-earning-admin-list{display:grid;gap:12px}.de-earning-admin-card{border:1px solid #e2e8f0;border-radius:15px;padding:14px;background:#fff;min-width:0}.de-earning-admin-cardhead{display:flex;justify-content:space-between;gap:10px;align-items:flex-start}.de-earning-admin-cardhead b{display:block;color:#0f172a;font-size:15px;overflow-wrap:anywhere}.de-earning-admin-cardhead small{display:block;color:#64748b;margin-top:5px;font-size:12px}.de-earning-admin-status{padding:6px 9px;border-radius:30px;font-size:10px;font-weight:900}.de-earning-admin-status.pending{background:#fef3c7;color:#92400e}.de-earning-admin-status.verified{background:#dcfce7;color:#166534}.de-earning-admin-status.rejected{background:#fee2e2;color:#991b1b}
+.de-earning-admin-meta{display:flex;gap:8px 14px;flex-wrap:wrap;margin:12px 0;color:#475569;font-size:12px}.de-earning-admin-actions{display:flex;gap:8px;flex-wrap:wrap}.de-earning-admin-actions a,.de-earning-admin-actions button{display:inline-flex;align-items:center;justify-content:center;gap:7px;border:0;border-radius:10px;padding:10px 13px;font-size:12px;font-weight:800;text-decoration:none;cursor:pointer}.de-earning-admin-actions a{background:#dbeafe;color:#1d4ed8}.de-earning-admin-actions button[data-earning-verify]{background:#dcfce7;color:#166534}.de-earning-admin-actions button[data-earning-reject]{background:#fee2e2;color:#991b1b}.de-earning-admin-reason{color:#991b1b;background:#fff1f2;border-radius:9px;padding:10px;font-size:12px}.de-earning-admin-empty{padding:24px;text-align:center;color:#64748b;border:1px dashed #cbd5e1;border-radius:14px}
+@media(max-width:600px){.de-earning-admin-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.de-earning-admin-cardhead{flex-direction:column}.de-earning-admin-actions{display:grid;grid-template-columns:1fr 1fr}.de-earning-admin-actions a{grid-column:1/-1}}
+</style>
 </head>
 
 <body>
@@ -9505,6 +9513,7 @@ const tile=document.getElementById('homeCouponCodesTile');if(tile){tile.setAttri
     <button type="button" class="de-course-folder" data-de-course-page="approval"><span class="de-course-folder-icon"><i class="fa-solid fa-circle-check"></i></span><strong>Course Approval</strong><small>Review student UTR/payment requests, approve or reject access, and refresh pending requests.</small><span class="de-folder-open">Open page <i class="fa-solid fa-arrow-right"></i></span></button>
     <button type="button" class="de-course-folder" data-de-course-page="coupon"><span class="de-course-folder-icon"><i class="fa-solid fa-ticket"></i></span><strong>Coupon Code Create</strong><small>Create or edit admin coupon codes, assign codes to profiles, and refresh saved coupons.</small><span class="de-folder-open">Open page <i class="fa-solid fa-arrow-right"></i></span></button>
     <button type="button" class="de-course-folder" data-de-course-page="create"><span class="de-course-folder-icon"><i class="fa-solid fa-folder-plus"></i></span><strong>Course Create</strong><small>Add a new course, edit existing course details, upload content, attach saved coupons, and manage course publishing approvals.</small><span class="de-folder-open">Open page <i class="fa-solid fa-arrow-right"></i></span></button>
+    <button type="button" class="de-course-folder" data-de-course-page="earning"><span class="de-course-folder-icon"><i class="fa-solid fa-file-circle-check"></i></span><strong>Earning PDF Approval</strong><small>Open submitted PDFs, review student details, and verify or reject earning requests.</small><span class="de-folder-open">Open page <i class="fa-solid fa-arrow-right"></i></span></button>
    </div>`;
   shell.insertBefore(hub,shell.firstChild);
 
@@ -9530,7 +9539,61 @@ const tile=document.getElementById('homeCouponCodesTile');if(tile){tile.setAttri
   const createBack=document.createElement('button');createBack.type='button';createBack.className='de-course-page-back';createBack.innerHTML='<i class="fa-solid fa-arrow-left"></i> Back to Course Workspace';createBack.addEventListener('click',()=>show('home'));createPage.appendChild(createBack);
   builder.parentNode.insertBefore(createPage,builder);createPage.appendChild(builder);
   if(detail){createPage.appendChild(detail);}
-  let currentPage='home';
+  // Dedicated Earning PDF review page. Reads submissions from the Student project.
+  const earningDb=window.studentDb,earningAuth=window.studentAuth,eGet=window.__couponFirebase?.get,eRef=window.__couponFirebase?.ref,eUpdate=window.__adminFirebaseMain?.update,eOnValue=window.__adminFirebaseMain?.onValue;
+  const earningPage=document.createElement('section');earningPage.id='deCourseEarningPage';earningPage.hidden=true;
+  earningPage.innerHTML=`
+   <button type="button" class="de-course-page-back" data-earning-back><i class="fa-solid fa-arrow-left"></i> Back to Course Workspace</button>
+   <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin:8px 0 16px"><div><h2 style="margin:0;color:#1d4ed8"><i class="fa-solid fa-file-circle-check"></i> Earning PDF Approval</h2><p style="margin:6px 0 0;color:#64748b;font-size:13px">Review uploaded PDF files before approving student earnings.</p></div><button type="button" id="deEarningAdminRefresh" class="course-builder-btn secondary"><i class="fa-solid fa-rotate"></i> Refresh</button></div>
+   <div class="de-earning-admin-stats"><div><small>Total</small><b id="deEarningAdminTotal">0</b></div><div><small>Pending</small><b id="deEarningAdminPending">0</b></div><div><small>Verified</small><b id="deEarningAdminVerified">0</b></div><div><small>Rejected</small><b id="deEarningAdminRejected">0</b></div></div>
+   <div class="de-earning-admin-tabs"><button class="active" data-earning-filter="pending">Pending</button><button data-earning-filter="verified">Verified</button><button data-earning-filter="rejected">Rejected</button><button data-earning-filter="all">All</button></div>
+   <div id="deEarningAdminMessage" style="padding:10px 12px;border-radius:10px;background:#eff6ff;color:#1e40af;font-size:12px;margin:12px 0">Loading submissions…</div>
+   <div id="deEarningAdminList" class="de-earning-admin-list"><p style="color:#64748b">No submissions loaded.</p></div>`;
+  shell.insertBefore(earningPage,hub.nextSibling);
+  let earningRows={},earningFilter='pending',earningListener=null;
+  const eEsc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  function earningAdminAllowed(){
+   const u=earningAuth?.currentUser;
+   return !!u && String(u.email||'').toLowerCase()==='astar22072006@gmail.com';
+  }
+  function renderEarningAdmin(){
+   const rows=Object.values(earningRows).sort((a,b)=>Number(b.uploadedAt||b.createdAt||0)-Number(a.uploadedAt||a.createdAt||0));
+   const count=k=>rows.filter(x=>String(x.status||'pending').toLowerCase()===k).length;
+   $('deEarningAdminTotal').textContent=rows.length;$('deEarningAdminPending').textContent=count('pending');$('deEarningAdminVerified').textContent=count('verified');$('deEarningAdminRejected').textContent=count('rejected');
+   const shown=earningFilter==='all'?rows:rows.filter(x=>String(x.status||'pending').toLowerCase()===earningFilter);
+   $('deEarningAdminList').innerHTML=shown.length?shown.map(x=>{
+    const status=String(x.status||'pending').toLowerCase(),pages=Number(x.pages||0),amount=Number(x.earnedAmount??Math.floor(pages/5));
+    const fileLink=x.driveUrl||x.webViewLink||x.fileUrl||('https://drive.google.com/drive/u/0/search?q='+encodeURIComponent(x.fileName||''));
+    return `<article class="de-earning-admin-card"><div class="de-earning-admin-cardhead"><div><b>${eEsc(x.subject||x.fileName||'Student PDF')}</b><small>${eEsc(x.studentName||x.name||'Student')} · ${eEsc(x.branch||'')} · Year ${eEsc(x.year||'-')} · Sem ${eEsc(x.semester||'-')}</small></div><span class="de-earning-admin-status ${status}">${eEsc(status.toUpperCase())}</span></div>
+    <div class="de-earning-admin-meta"><span>${pages} original pages</span><span>Potential earning: ₹${amount}</span><span>${eEsc(x.fileName||'PDF file')}</span><span>${x.uploadedAt?new Date(Number(x.uploadedAt)).toLocaleString():'-'}</span></div>
+    <div class="de-earning-admin-actions"><a href="${eEsc(fileLink)}" target="_blank" rel="noopener"><i class="fa-solid fa-file-pdf"></i> View PDF</a>${status==='pending'?`<button type="button" data-earning-verify="${eEsc(x.uid)}|${eEsc(x.id)}"><i class="fa-solid fa-check"></i> Verify & Approve</button><button type="button" data-earning-reject="${eEsc(x.uid)}|${eEsc(x.id)}"><i class="fa-solid fa-xmark"></i> Reject</button>`:''}</div>
+    ${status==='rejected'?`<p class="de-earning-admin-reason">Rejection reason: ${eEsc(x.rejectionMessage||'No reason entered')}</p>`:''}</article>`;
+   }).join(''):'<div class="de-earning-admin-empty">No '+eEsc(earningFilter)+' PDF submissions found.</div>';
+  }
+  async function loadEarningAdmin(){
+   if(!earningAdminAllowed()){$('deEarningAdminMessage').textContent='Access denied: sign in with the Founder account in the Student Firebase project.';return;}
+   try{
+    const access=await eGet(eRef(earningDb,'adminAccess/'+earningAuth.currentUser.uid));
+    if(!access.exists()||access.val()?.enabled===false||['disabled','deactivated','inactive'].includes(String(access.val()?.status||'active').toLowerCase())){$('deEarningAdminMessage').textContent='Founder access is not active in diploma-app-9a378 /adminAccess.';return;}
+    if(earningListener){earningListener();earningListener=null;}
+    earningListener=eOnValue(eRef(earningDb,'earningSubmissions'),snap=>{
+     earningRows={};Object.entries(snap.val()||{}).forEach(([uid,items])=>Object.entries(items||{}).forEach(([id,x])=>{if(x&&typeof x==='object')earningRows[id]={...x,uid:x.uid||uid,id:x.id||id};}));
+     $('deEarningAdminMessage').textContent='Live submissions loaded from diploma-app-9a378.';renderEarningAdmin();
+    },err=>{$('deEarningAdminMessage').textContent='Could not read submissions: '+(err.message||err)+' — check Earning Rules in diploma-app-9a378.';});
+   }catch(err){$('deEarningAdminMessage').textContent='Unable to load: '+(err.message||err);}
+  }
+  async function updateEarningStatus(uid,id,status,reason=''){
+   if(!earningAdminAllowed())throw new Error('Founder access required.');
+   await eUpdate(eRef(earningDb,`earningSubmissions/${uid}/${id}`),status==='verified'?{status:'verified',verifiedAt:Date.now(),verifiedBy:earningAuth.currentUser.uid,rejectionMessage:''}:{status:'rejected',rejectedAt:Date.now(),rejectedBy:earningAuth.currentUser.uid,rejectionMessage:reason});
+  }
+  earningPage.addEventListener('click',async e=>{
+   if(e.target.closest('[data-earning-back]')){show('home');return;}
+   if(e.target.closest('#deEarningAdminRefresh')){loadEarningAdmin();return;}
+   const tab=e.target.closest('[data-earning-filter]');if(tab){earningFilter=tab.dataset.earningFilter;earningPage.querySelectorAll('[data-earning-filter]').forEach(b=>b.classList.toggle('active',b===tab));renderEarningAdmin();return;}
+   const vb=e.target.closest('[data-earning-verify]');if(vb){const [uid,id]=vb.dataset.earningVerify.split('|');if(!confirm('Approve this PDF and add its earning to the student account?'))return;vb.disabled=true;try{await updateEarningStatus(uid,id,'verified');}catch(err){alert('Verify failed: '+(err.message||err));}finally{vb.disabled=false;}return;}
+   const rb=e.target.closest('[data-earning-reject]');if(rb){const [uid,id]=rb.dataset.earningReject.split('|');const reason=prompt('PDF reject करने का कारण लिखें:');if(!reason?.trim())return;rb.disabled=true;try{await updateEarningStatus(uid,id,'rejected',reason.trim());}catch(err){alert('Reject failed: '+(err.message||err));}finally{rb.disabled=false;}}
+  });
+    let currentPage='home';
   const topBack=$('deCourseTopBack');
   const brandTitle=$('deAdminBrandTitle');
   // Keep browser/mobile Back navigation inside the Course workspace first.
@@ -9547,6 +9610,8 @@ const tile=document.getElementById('homeCouponCodesTile');if(tile){tile.setAttri
    ensureCouponPage();
    hub.hidden=which!=='home';
    if(approvalPage)approvalPage.hidden=which!=='approval';
+   earningPage.hidden=which!=='earning';
+   if(which==='earning')loadEarningAdmin();
    if(couponPage)couponPage.hidden=which!=='coupon';
    const couponManager=$('deStandaloneCouponManagement');
    if(couponManager)couponManager.style.display=which==='coupon'?'block':'none';
@@ -9577,7 +9642,7 @@ const tile=document.getElementById('homeCouponCodesTile');if(tile){tile.setAttri
   // Android/iOS browser back and device back gesture: restore the prior in-app page.
   window.addEventListener('popstate',event=>{
    const page=event.state&&event.state.deCoursePage;
-   show(['home','approval','coupon','create'].includes(page)?page:'home',true);
+   show(['home','approval','coupon','create','earning'].includes(page)?page:'home',true);
   });
   // Keep a valid course-workspace history entry so the first device-back action
   // returns to the workspace instead of navigating away from the admin page.

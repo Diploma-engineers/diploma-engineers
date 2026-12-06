@@ -5639,13 +5639,20 @@ function renderCourseAdmin(){
           <i class="fa-solid fa-xmark"></i> Reject
         </button>`;
     }else if(s==="verified"){
+      const accessState=String(d.accessStatus||"active").toLowerCase();
       actions=`
         <button class="btn course-link"
           data-file="${escapeHTML(file)}"
           ${file?"":"disabled"}>
           <i class="fa-solid fa-file-code"></i>
           ${file?"Open Course File":"Course File Not Mapped"}
-        </button>`;
+        </button>
+        <button class="btn" style="background:${accessState==="paused"?"#dcfce7":"#fef3c7"};color:${accessState==="paused"?"#166534":"#92400e"}" data-action="${accessState==="paused"?"resume":"pause"}" data-uid="${escapeHTML(d.uid)}" data-course="${escapeHTML(d.courseId)}" data-key="${escapeHTML(d._flatPurchase ? "flat:"+d.purchaseKey : d.purchaseKey)}">
+          <i class="fa-solid ${accessState==="paused"?"fa-play":"fa-pause"}"></i> ${accessState==="paused"?"Resume Access":"Pause Access"}
+        </button>
+        <button class="btn reject" data-action="revoke" data-uid="${escapeHTML(d.uid)}" data-course="${escapeHTML(d.courseId)}" data-key="${escapeHTML(d._flatPurchase ? "flat:"+d.purchaseKey : d.purchaseKey)}"><i class="fa-solid fa-trash"></i> Delete Approval</button>`;
+    }else if(s==="revoked"){
+      actions=`<div class="muted">Approval deleted • Course access revoked.</div>`;
     }else{
       actions=`<div class="muted">This request was rejected.</div>`;
     }
@@ -5675,7 +5682,7 @@ function renderCourseAdmin(){
           <div class="item"><b>AMOUNT</b><span>₹${escapeHTML(d.amount||99)} INR</span></div>
           <div class="item"><b>UTR</b><span class="utr">${escapeHTML(d.utr||"-")}</span></div>
           <div class="item"><b>SUBMITTED</b><span>${escapeHTML(fmt(d.submittedAt))}</span></div>
-          <div class="item"><b>STATUS</b><span>${escapeHTML(s.toUpperCase())}</span></div>
+          <div class="item"><b>STATUS</b><span>${escapeHTML((s==="verified"?(String(d.accessStatus||"active").toUpperCase()==="PAUSED"?"PAUSED":"APPROVED"):s.toUpperCase()))}</span></div>
         </div>
 
         <div class="actions">${actions}</div>
@@ -5828,6 +5835,80 @@ async function approve(uid,courseId,key,button){
   }
 }
 
+async function manageApprovedCourseAccess(action,uid,courseId,key,button){
+  if(!isCourseAllowed()){alert("Only the authorized Course Admin can change access.");denyCourseAccess();return;}
+  if(!uid||!courseId||!key)return;
+  const studentUser=studentAuth?.currentUser;
+  if(!studentUser){alert("Student Purchase Firebase login is missing. Please logout and login again.");return;}
+  const purchasePath=String(key).startsWith("flat:")
+    ? "utrPurchases/"+String(key).slice(5)
+    : "utrPurchases/"+uid+"/"+courseId+"/"+key;
+  const accessPath="courseAccess/"+uid+"/"+courseId;
+  const purchaseRef=ref(studentDb,purchasePath),accessRef=ref(studentDb,accessPath);
+  const label=action==="pause"?"Pause this student's course access? They will not be able to open the course while paused.":action==="resume"?"Resume this student's course access?":"Delete this approval and revoke the student's course access? This cannot be undone automatically.";
+  if(!confirm(label))return;
+  const old=button.innerHTML;button.disabled=true;button.innerHTML='<i class="fa-solid fa-spinner fa-spin"></i> Saving…';
+  try{
+    const [purchaseSnap,accessSnap]=await Promise.all([get(purchaseRef),get(accessRef)]);
+    if(!purchaseSnap.exists())throw new Error("Purchase request not found at /"+purchasePath+".");
+    if(!accessSnap.exists()&&action!=="revoke")throw new Error("Course access record not found at /"+accessPath+". Re-approve the payment before managing access.");
+    const now=Date.now(),adminEmail=studentUser.email||auth.currentUser?.email||"admin";
+    const changes={};
+    if(action==="pause"){
+      changes[accessPath+"/status"]="paused";
+      changes[accessPath+"/accessStatus"]="paused";
+      changes[accessPath+"/paused"]=true;
+      changes[accessPath+"/pausedAt"]=now;
+      changes[accessPath+"/pausedBy"]=adminEmail;
+      changes[purchasePath+"/accessStatus"]="paused";
+      changes[purchasePath+"/accessPausedAt"]=now;
+      changes[purchasePath+"/accessPausedBy"]=adminEmail;
+    }else if(action==="resume"){
+      const a=accessSnap.val()||{};
+      if(Number(a.expiresAt||0)&&Number(a.expiresAt)<=now)throw new Error("This course access has expired. It cannot be resumed; renew/approve access again.");
+      changes[accessPath+"/status"]="verified";
+      changes[accessPath+"/accessStatus"]="active";
+      changes[accessPath+"/paused"]=false;
+      changes[accessPath+"/resumedAt"]=now;
+      changes[accessPath+"/resumedBy"]=adminEmail;
+      changes[purchasePath+"/accessStatus"]="active";
+      changes[purchasePath+"/accessResumedAt"]=now;
+      changes[purchasePath+"/accessResumedBy"]=adminEmail;
+    }else if(action==="revoke"){
+      changes[purchasePath+"/status"]="revoked";
+      changes[purchasePath+"/verified"]=false;
+      changes[purchasePath+"/accessStatus"]="revoked";
+      changes[purchasePath+"/revokedAt"]=now;
+      changes[purchasePath+"/revokedBy"]=adminEmail;
+      changes[accessPath]=null;
+    }else{
+      throw new Error("Unknown course access action: "+action);
+    }
+    // One atomic multi-location write prevents the purchase record and access
+    // record from getting out of sync if only the second request fails.
+    await update(ref(studentDb),changes);
+    const [verifyPurchase,verifyAccess]=await Promise.all([get(purchaseRef),get(accessRef)]);
+    if(!verifyPurchase.exists())throw new Error("Firebase write could not be verified: purchase record is missing.");
+    if(action==="revoke"&&verifyAccess.exists())throw new Error("Firebase write could not be verified: course access still exists.");
+    if(action!=="revoke"&&(!verifyAccess.exists()||verifyAccess.val()?.accessStatus!==(action==="pause"?"paused":"active")))throw new Error("Firebase write could not be verified: access status did not update.");
+    alert(action==="pause"?"Course access paused successfully.":action==="resume"?"Course access resumed successfully.":"Approval revoked and student course access deleted. Purchase proof history is retained for audit.");
+    const fresh=await get(ref(studentDb,"utrPurchases"));rows=flatten(fresh);renderCourseAdmin();
+  }catch(err){
+    console.error("Course access update failed",{
+      code:err?.code||"",message:err?.message||String(err),
+      project:"diploma-app-9a378",studentUid:studentUser.uid,
+      purchasePath,accessPath,action
+    });
+    const raw=String(err?.message||err||"Unknown Firebase error");
+    const denied=/permission_denied|permission denied|PERMISSION_DENIED/i.test(String(err?.code||"")+" "+raw);
+    const detail=denied
+      ?"\n\nThis write is in Firebase project diploma-app-9a378 (not diplomaengineers-869df). Publish Realtime Database Rules that authorize this Founder account to update/delete BOTH /utrPurchases and /courseAccess. Student-project UID: "+studentUser.uid+"; email: "+(studentUser.email||"not available")+"."
+      :"";
+    alert("Could not update course access: "+raw+detail);
+    button.disabled=false;button.innerHTML=old;
+  }
+}
+
 async function reject(uid,courseId,key,button){
   if(!isCourseAllowed()) { alert("Course Approval Admin is restricted to the authorized account."); denyCourseAccess(); return; }
   if(!uid||!courseId||!key) return;
@@ -5864,11 +5945,10 @@ document.addEventListener("click", (e) => {
             actionButton.dataset.key,
             actionButton
         ];
-        if (actionButton.dataset.action === "approve") {
-            approve(...args);
-        } else {
-            reject(...args);
-        }
+        const action=actionButton.dataset.action;
+        if(action==="approve"){approve(...args);return;}
+        if(action==="reject"){reject(...args);return;}
+        manageApprovedCourseAccess(action,...args);
         return;
     }
 
@@ -7699,7 +7779,7 @@ TS("tsModalCancel")?.addEventListener("click",tsCloseConfirm);TS("tsModalConfirm
   function addItem(data={}){const idx=items.length;items.push({id:data.id||("item_"+Date.now()+"_"+idx),folderName:data.folderName||"",subject:data.subject||"",title:data.title||"",description:data.description||"",semester:data.semester||$("courseSemester").value||"All",type:data.type||"video",videoUrl:data.videoUrl||data.url||"",pdfCategory:data.pdfCategory||"notes",fileUrl:data.fileUrl||data.pdfUrl||"",fileName:data.fileName||""});renderItems();}
   function renderItems(){const box=$("courseItemsEditor");if(!box)return;if(!items.length){box.innerHTML='<div class="course-catalog-empty">No content items added yet. Click “Add Upload Item” to add a video or PDF.</div>';return;}box.innerHTML=items.map((it,i)=>`<div class="course-item-card" data-item-index="${i}"><div class="course-item-top"><b>Upload Item ${i+1}</b><button type="button" class="course-item-remove" data-remove-item="${i}"><i class="fa-solid fa-trash"></i> Remove</button></div><label class="item-label">Item Type<select data-field="type"><option value="video" ${it.type==="video"?"selected":""}>Video Link</option><option value="pdf" ${it.type==="pdf"?"selected":""}>PDF / File Upload</option></select></label><label class="item-label">Folder Name / Module<input data-field="folderName" value="${esc(it.folderName)}" placeholder="e.g. Unit 1 / Chapter 1"></label><label class="item-label">Subject<input data-field="subject" value="${esc(it.subject)}" placeholder="Subject name"></label><label class="item-label">Item Title *<input data-field="title" value="${esc(it.title)}" placeholder="Lecture / Notes title"></label><label class="item-label">Semester<select data-field="semester"><option ${it.semester==="All"?"selected":""}>All</option>${[1,2,3,4,5,6].map(n=>`<option ${it.semester===n+"th Semester"?"selected":""}>${n+"th Semester"}</option>`).join("")}</select></label>${it.type==="video"?`<label class="item-label item-wide">Video Link (YouTube etc.)<input data-field="videoUrl" value="${esc(it.videoUrl)}" placeholder="https://..."></label>`:`<label class="item-label">PDF Category<select data-field="pdfCategory">${[["notes","Notes"],["imp_questions","Important Questions"],["pyq","Previous Year Questions"],["assignment","Assignment"],["syllabus","Syllabus"],["other","Other"]].map(([v,t])=>`<option value="${v}" ${it.pdfCategory===v?"selected":""}>${t}</option>`).join("")}</select></label><label class="item-label">Upload PDF<input type="file" data-file-field="pdf" accept="application/pdf,.pdf"><small>${it.fileName?"Current file: "+esc(it.fileName):it.fileUrl?"Existing PDF uploaded":"Choose a PDF file"}</small></label>`}<label class="item-label item-wide">Item Description<textarea data-field="description" rows="2" placeholder="Short description">${esc(it.description)}</textarea></label></div>`).join("");}
   function readItemsFromUI(){document.querySelectorAll("#courseItemsEditor .course-item-card").forEach(card=>{const i=Number(card.dataset.itemIndex);if(!items[i])return;card.querySelectorAll("[data-field]").forEach(el=>items[i][el.dataset.field]=el.value.trim());});}
-  async function saveCourse(status){if(!allowed()){notice("Only the authorized Course Admin account can create or approve courses.","err");return;}window.__deSyncCourseSubjectText?.();const subjectMap=JSON.parse($("courseSubjects").dataset.subjectsBySemester||"{}");const title=$("courseTitle").value.trim(),description=$("courseDescription").value.trim(),subjects=[...new Set(Object.values(subjectMap).flat())],semesters=chosenSemesters();if(!title||!description||!$("courseCategory").value){notice("Course title, category and description are required.","err");return;}if(!subjects.length){notice("Add all subject names, one per line.","err");return;}if(!semesters.length){notice("Select at least one semester included in this course.","err");return;}const isFree=$("courseAccessType").value==="free";const baseCoursePrice=isFree?0:Math.max(1,Number($("coursePrice").value)||0);if(!isFree&&baseCoursePrice<1){notice("Enter a valid course fee or select Free Access.","err");return;}let activeCouponMap={},adminProfilesMap={},adminAccessMap={};if(!isFree){try{const [couponSnap,profileSnap,accessSnap]=await Promise.all([get(ref(courseDb,"publicAdminCoupons")),get(ref(courseDb,"adminProfiles")),get(ref(courseDb,"adminAccess")).catch(()=>null)]);activeCouponMap=couponSnap.exists()?(couponSnap.val()||{}):{};adminProfilesMap=profileSnap.exists()?(profileSnap.val()||{}):{};adminAccessMap=accessSnap?.exists()?(accessSnap.val()||{}):{};}catch(couponErr){notice("Could not load Founder-created Admin coupons: "+(couponErr?.message||couponErr),"err");return;}}const coupons=Object.entries(activeCouponMap).filter(([key,c])=>{if(!c||c.active!==true||c.disabled===true)return false;const code=String(c.code||c.couponCode||key).trim().toUpperCase(),owner=String(c.adminUid||c.uid||"");if(!code||!owner||owner.startsWith("custom_"))return false;if(owner==="KirLkZUGXoZf0cXHkuCZ4Mfnxam2")return true;const profile=adminProfilesMap[owner]||{},access=adminAccessMap[owner]||{},state=String(profile.accountStatus||profile.status||"active").toLowerCase(),accessState=String(access.status||"active").toLowerCase();return !!adminProfilesMap[owner]&&profile.active!==false&&profile.enabled!==false&&profile.disabled!==true&&profile.deactivated!==true&&profile.manualDeactivated!==true&&profile.deactivationSource!=="founder"&&!['disabled','deactivated','removed','inactive','suspended','deleted'].includes(state)&&!['disabled','deactivated','removed','inactive','suspended'].includes(accessState)&&access.enabled!==false&&access.disabled!==true&&access.deactivated!==true&&String(profile.couponCode||"").trim().toUpperCase()===code;}).map(([key,c])=>{const code=String(c.code||c.couponCode||key).trim().toUpperCase();return {code,couponCode:code,price:Math.max(0,baseCoursePrice-30),couponPrice:Math.max(0,baseCoursePrice-30),newPrice:Math.max(0,baseCoursePrice-30),qrUrl:c.qrUrl||c.couponQrUrl||c.couponQrImage||"",adminUid:String(c.adminUid||c.uid||""),uid:String(c.adminUid||c.uid||""),adminName:c.adminName||c.name||"Admin",discountPercent:0,discountType:"flat",reward:Number(c.adminRewardRupees||20),adminRewardRupees:Number(c.adminRewardRupees||20),random:false,discountAmount:30,active:true};});const saveBtn=$("courseSaveBtn");saveBtn.disabled=true;try{notice("Uploading course banner and coupon QR images…");const newBanner=$("courseBannerFile").files[0];if(newBanner)bannerUrl=await uploadFile(newBanner,"image");const savedCoupons=[];for(const c of coupons){let url=c.qrUrl;if(c.file)url=await uploadFile(c.file,"image");savedCoupons.push({code:c.code,couponCode:c.code,price:c.price,couponPrice:c.price,newPrice:c.price,qrUrl:url,couponQrImage:url,couponPaymentQr:url,adminUid:c.random?"":(c.adminUid||""),adminName:c.random?"Random / Course Coupon":(c.adminName||""),random:!!c.random,discountPercent:0,discountType:"flat",discountAmount:30,adminRewardRupees:c.reward||20,updatedAt:Date.now()});}const oldId=$("courseEditId").value,id=oldId||push(root()).key,old=catalog[id]||{};const record={...old,id,title,description,category:$("courseCategory").value,branch:$("courseCategory").value,semester:$("courseSemester").value,semesters,subjects,subjectsBySemester:subjectMap,price:baseCoursePrice,accessType:isFree?"free":"paid",freeAccess:isFree,thumbnail:bannerUrl,coupons:savedCoupons,couponCodes:savedCoupons.map(c=>c.code),couponCode:savedCoupons[0]?.code||"",couponQrImage:savedCoupons[0]?.qrUrl||"",couponPaymentQr:savedCoupons[0]?.qrUrl||"",items:Array.isArray(old.items)?old.items:[],status:status==="approved"?(old.status==="approved"?"approved":"pending"):status,approved:status==="approved"||old.status==="approved",createdAt:old.createdAt||Date.now(),updatedAt:Date.now(),createdBy:old.createdBy||courseAuth.currentUser.uid,updatedBy:courseAuth.currentUser.uid};delete record.qrImage;delete record.paymentQr;delete record.paymentQR;delete record.paymentImage;delete record.qrUrl;delete record.qrCodeUrl;delete record.paymentQrUrl;delete record.paymentImageUrl;if(status==="approved"){record.status="approved";record.approved=true;record.approvedAt=Date.now();}await set(ref(courseDb,"courseCatalog/"+id),record);if(typeof window.deSyncAdminCouponsToCourse==="function"){await window.deSyncAdminCouponsToCourse(id);}notice((status==="draft"?"Course setup saved. You can add videos/PDFs later from Open Course.":"Course setup saved and sent for approval. Open Course later to add videos/PDFs by subject and semester.")+" Automatically attached all currently active Founder-assigned Admin coupon codes to this course.","ok");resetForm(false);activateTab("manage");}catch(e){console.error(e);const raw=String(e?.message||e||"Firebase/Cloudinary error");const msg=/permission_denied|permission denied|PERMISSION_DENIED/i.test(raw)?"Firebase Permission Denied: publish the uploaded rules and verify /courseCatalog/$courseId write access for the signed-in UID/email.":"Save failed: "+raw;notice(msg,"err");}finally{saveBtn.disabled=false;}}
+  async function saveCourse(status){if(!allowed()){notice("Only the authorized Course Admin account can create or approve courses.","err");return;}window.__deSyncCourseSubjectText?.();const subjectMap=JSON.parse($("courseSubjects").dataset.subjectsBySemester||"{}");const title=$("courseTitle").value.trim(),description=$("courseDescription").value.trim(),subjects=[...new Set(Object.values(subjectMap).flat())],semesters=chosenSemesters();if(!title||!description||!$("courseCategory").value){notice("Course title, category and description are required.","err");return;}if(!subjects.length){notice("Add all subject names, one per line.","err");return;}if(!semesters.length){notice("Select at least one semester included in this course.","err");return;}const isFree=$("courseAccessType").value==="free";const baseCoursePrice=isFree?0:Math.max(1,Number($("coursePrice").value)||0);if(!isFree&&baseCoursePrice<1){notice("Enter a valid course fee or select Free Access.","err");return;}let activeCouponMap={},adminProfilesMap={},adminAccessMap={};if(!isFree){try{const [couponSnap,profileSnap,accessSnap]=await Promise.all([get(ref(courseDb,"publicAdminCoupons")),get(ref(courseDb,"adminProfiles")),get(ref(courseDb,"adminAccess")).catch(()=>null)]);activeCouponMap=couponSnap.exists()?(couponSnap.val()||{}):{};adminProfilesMap=profileSnap.exists()?(profileSnap.val()||{}):{};adminAccessMap=accessSnap?.exists()?(accessSnap.val()||{}):{};}catch(couponErr){notice("Could not load Founder-created Admin coupons: "+(couponErr?.message||couponErr),"err");return;}}const coupons=Object.entries(activeCouponMap).filter(([key,c])=>{if(!c||c.active!==true||c.disabled===true)return false;const code=String(c.code||c.couponCode||key).trim().toUpperCase(),owner=String(c.adminUid||c.uid||"");if(!code||!owner||owner.startsWith("custom_"))return false;if(owner==="KirLkZUGXoZf0cXHkuCZ4Mfnxam2")return true;const profile=adminProfilesMap[owner]||{},access=adminAccessMap[owner]||{},state=String(profile.accountStatus||profile.status||"active").toLowerCase(),accessState=String(access.status||"active").toLowerCase();return !!adminProfilesMap[owner]&&profile.active!==false&&profile.enabled!==false&&profile.disabled!==true&&profile.deactivated!==true&&profile.manualDeactivated!==true&&profile.deactivationSource!=="founder"&&!['disabled','deactivated','removed','inactive','suspended','deleted'].includes(state)&&!['disabled','deactivated','removed','inactive','suspended'].includes(accessState)&&access.enabled!==false&&access.disabled!==true&&access.deactivated!==true&&String(profile.couponCode||"").trim().toUpperCase()===code;}).map(([key,c])=>{const code=String(c.code||c.couponCode||key).trim().toUpperCase();return {code,couponCode:code,price:Math.max(0,baseCoursePrice-30),couponPrice:Math.max(0,baseCoursePrice-30),newPrice:Math.max(0,baseCoursePrice-30),qrUrl:c.qrUrl||c.couponQrUrl||c.couponQrImage||"",adminUid:String(c.adminUid||c.uid||""),uid:String(c.adminUid||c.uid||""),adminName:c.adminName||c.name||"Admin",discountPercent:0,discountType:"flat",reward:Number(c.adminRewardRupees||20),adminRewardRupees:Number(c.adminRewardRupees||20),random:false,discountAmount:30,active:true};});const saveBtn=$("courseSaveBtn");saveBtn.disabled=true;try{notice("Uploading course banner and coupon QR images…");const newBanner=$("courseBannerFile").files[0];if(newBanner)bannerUrl=await uploadFile(newBanner,"image");const savedCoupons=[];for(const c of coupons){let url=c.qrUrl;if(c.file)url=await uploadFile(c.file,"image");savedCoupons.push({code:c.code,couponCode:c.code,price:c.price,couponPrice:c.price,newPrice:c.price,qrUrl:url,couponQrImage:url,couponPaymentQr:url,adminUid:c.random?"":(c.adminUid||""),adminName:c.random?"Random / Course Coupon":(c.adminName||""),random:!!c.random,discountPercent:0,discountType:"flat",discountAmount:30,adminRewardRupees:c.reward||20,updatedAt:Date.now()});}const oldId=$("courseEditId").value,id=oldId||push(root()).key,old=catalog[id]||{};const record={...old,id,title,description,category:$("courseCategory").value,branch:$("courseCategory").value,semester:$("courseSemester").value,semesters,subjects,subjectsBySemester:subjectMap,price:baseCoursePrice,accessType:isFree?"free":"paid",freeAccess:isFree,thumbnail:bannerUrl,coupons:savedCoupons,couponCodes:savedCoupons.map(c=>c.code),couponCode:savedCoupons[0]?.code||"",couponQrImage:savedCoupons[0]?.qrUrl||"",couponPaymentQr:savedCoupons[0]?.qrUrl||"",items:Array.isArray(old.items)?old.items:[],status:status==="draft"?"draft":(old.status==="approved"||old.approved===true?"approved":(old.status==="paused"?"paused":status)),approved:old.status==="approved"||old.approved===true||status==="approved",approvedAt:old.approvedAt||null,approvedBy:old.approvedBy||"",createdAt:old.createdAt||Date.now(),updatedAt:Date.now(),createdBy:old.createdBy||courseAuth.currentUser.uid,updatedBy:courseAuth.currentUser.uid};delete record.qrImage;delete record.paymentQr;delete record.paymentQR;delete record.paymentImage;delete record.qrUrl;delete record.qrCodeUrl;delete record.paymentQrUrl;delete record.paymentImageUrl;if(status==="approved"&&old.status!=="approved"&&old.approved!==true){record.status="pending";record.approved=false;record.approvedAt=null;}await set(ref(courseDb,"courseCatalog/"+id),record);if(typeof window.deSyncAdminCouponsToCourse==="function"){await window.deSyncAdminCouponsToCourse(id);}notice((status==="draft"?"Course setup saved. You can add videos/PDFs later from Open Course.":"Course setup saved and sent for approval. Open Course later to add videos/PDFs by subject and semester.")+" Automatically attached all currently active Founder-assigned Admin coupon codes to this course.","ok");resetForm(false);activateTab("manage");}catch(e){console.error(e);const raw=String(e?.message||e||"Firebase/Cloudinary error");const msg=/permission_denied|permission denied|PERMISSION_DENIED/i.test(raw)?"Firebase Permission Denied: publish the uploaded rules and verify /courseCatalog/$courseId write access for the signed-in UID/email.":"Save failed: "+raw;notice(msg,"err");}finally{saveBtn.disabled=false;}}
   function resetForm(clearNotice=true){$("courseCreateForm")?.reset();$("courseAccessType").value="paid";$("coursePrice").value=499;updateCourseAccessUI();$("courseEditId").value="";bannerUrl="";items=[];renderItems();renderSemesterChoices([]);window.__deRenderCourseSubjectChoices?.();renderCouponRows([]);const preview=$("courseBannerPreview");preview.hidden=true;preview.removeAttribute("src");editing=false;$("courseSaveBtn").innerHTML='<i class="fa-solid fa-cloud-arrow-up"></i> Save Course for Approval';if(clearNotice)notice("Form reset. Add course details and content items.");}
   function editCourse(id){const c=catalog[id];if(!c)return;resetForm(false);$("courseEditId").value=id;$("courseTitle").value=c.title||"";$("courseDescription").value=c.description||"";$("courseCategory").value=c.category||c.branch||"Common";$("courseSemester").value=c.semester||"All";$("coursePrice").value=c.price??499;$("courseAccessType").value=(c.accessType==="free"||c.freeAccess===true||Number(c.price)===0)?"free":"paid";updateCourseAccessUI();$("courseSubjects").value=(Array.isArray(c.subjects)?c.subjects:[]).join("\n");renderSemesterChoices(Array.isArray(c.semesters)&&c.semesters.length?c.semesters:(c.semester&&c.semester!=="All"?[c.semester]:[]));setTimeout(()=>{window.__deRenderCourseSubjectChoices?.(c.subjectsBySemester||{});},0);bannerUrl=c.thumbnail||c.bannerUrl||"";let savedCoupons=Array.isArray(c.coupons)?c.coupons:[];if(!savedCoupons.length&&(c.couponCode||c.couponQrImage||c.couponPaymentQr))savedCoupons=[{code:c.couponCode||"",qrUrl:c.couponQrImage||c.couponPaymentQr||""}];renderCouponRows(savedCoupons);if(bannerUrl){$("courseBannerPreview").src=bannerUrl;$("courseBannerPreview").hidden=false;}items=Array.isArray(c.items)?c.items.map(x=>({...x})):[];renderItems();$("courseSaveBtn").innerHTML='<i class="fa-solid fa-floppy-disk"></i> Update Course';activateTab("create");window.scrollTo({top:$("courseBuilder").offsetTop-80,behavior:"smooth"});notice("Editing course. Coupon codes and their QR images will be saved with the existing course ID.");}
   function card(id,c,approval=false){const status=c.status|| (c.approved?"approved":"pending");return `<article class="course-catalog-card">${c.thumbnail||c.bannerUrl?`<img src="${esc(c.thumbnail||c.bannerUrl)}" alt="Course banner" loading="lazy">`:""}<div class="course-catalog-body"><span class="course-status ${status==="approved"?"approved":status==="rejected"?"rejected":"pending"}">${esc(status.toUpperCase())}</span><h3>${esc(c.title||"Untitled Course")}</h3><p>${esc(c.description||"")}</p><div class="course-catalog-meta"><span>${esc(c.category||c.branch||"Common")}</span><span>${esc(c.semester||"All Semesters")}</span><span>${Array.isArray(c.subjects)?c.subjects.length:0} subjects</span><span>${Array.isArray(c.semesters)?c.semesters.length:0} semesters</span><span>${Array.isArray(c.items)?c.items.length:0} items</span><span>${(c.accessType==="free"||c.freeAccess===true||Number(c.price)===0)?"FREE":"₹"+(Number(c.price)||0)}</span></div><div class="course-card-actions"><button data-course-open="${esc(id)}" class="course-open-btn"><i class="fa-solid fa-folder-open"></i> Open Course</button><button data-course-edit="${esc(id)}" style="background:#dbeafe;color:#1d4ed8"><i class="fa-solid fa-pen"></i> Edit</button><button data-course-content="${esc(id)}" style="background:#dcfce7;color:#166534"><i class="fa-solid fa-cloud-arrow-up"></i> Content Upload</button>${status!=="approved"?`<button data-course-approve="${esc(id)}" style="background:#dcfce7;color:#166534"><i class="fa-solid fa-check"></i> Approve</button>`:""}${status!=="rejected"?`<button data-course-reject="${esc(id)}" style="background:#fee2e2;color:#991b1b">Reject</button>`:""}<button data-course-delete="${esc(id)}" style="background:#f1f5f9;color:#475569">Delete</button></div></div></article>`;}
@@ -9588,8 +9668,14 @@ const tile=document.getElementById('homeCouponCodesTile');if(tile){tile.setAttri
    $('deEarningAdminList').innerHTML=shown.length?shown.map(x=>{
     const status=String(x.status||'pending').toLowerCase(),pages=Number(x.pages||0),amount=Number(x.earnedAmount??Math.max(1,Math.ceil(pages/5)));
     const fileLink=x.driveUrl||x.webViewLink||x.fileUrl||('https://drive.google.com/drive/u/0/search?q='+encodeURIComponent(x.fileName||''));
-    return `<article class="de-earning-admin-card"><div class="de-earning-admin-cardhead"><div><b>${eEsc(x.subject||x.fileName||'Student PDF')}</b><small>${eEsc(x.studentName||x.name||'Student')} · ${eEsc(x.branch||'')} · Year ${eEsc(x.year||'-')} · Sem ${eEsc(x.semester||'-')}</small></div><span class="de-earning-admin-status ${status}">${eEsc(status.toUpperCase())}</span></div>
-    <div class="de-earning-admin-meta"><span>${pages} original pages</span><span>Potential earning: ₹${amount}</span><span>${eEsc(x.fileName||'PDF file')}</span><span>${x.uploadedAt?new Date(Number(x.uploadedAt)).toLocaleString():'-'}</span></div>
+    const subjectName=String(x.subject||x.fileName||'Student PDF');
+    const branchName=String(x.branch||x.branchName||'Not provided');
+    const semesterName=String(x.semester||'Not provided');
+    const categoryName=String(x.category||x.materialType||x.materialCategory||'Notes');
+    const studentName=String(x.studentName||x.name||'Student');
+    return `<article class="de-earning-admin-card"><div class="de-earning-admin-cardhead"><div><b><i class="fa-solid fa-file-pdf" style="color:#dc2626;margin-right:6px"></i>${eEsc(x.fileName||'PDF Submission')}</b><small>Uploaded by: ${eEsc(studentName)} · ${x.uploadedAt?new Date(Number(x.uploadedAt)).toLocaleString():'Upload time unavailable'}</small></div><span class="de-earning-admin-status ${status}">${eEsc(status.toUpperCase())}</span></div>
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:9px;margin:12px 0"><div style="padding:11px;border:1px solid #dbeafe;background:#eff6ff;border-radius:11px"><small style="display:block;color:#1d4ed8;font-size:10px;font-weight:900;text-transform:uppercase">Student Name</small><b style="display:block;color:#172554;font-size:14px;overflow-wrap:anywhere">${eEsc(studentName)}</b></div><div style="padding:11px;border:1px solid #dbeafe;background:#eff6ff;border-radius:11px"><small style="display:block;color:#1d4ed8;font-size:10px;font-weight:900;text-transform:uppercase">Branch</small><b style="display:block;color:#172554;font-size:14px;overflow-wrap:anywhere">${eEsc(branchName)}</b></div><div style="padding:11px;border:1px solid #dbeafe;background:#eff6ff;border-radius:11px"><small style="display:block;color:#1d4ed8;font-size:10px;font-weight:900;text-transform:uppercase">Semester</small><b style="display:block;color:#172554;font-size:14px">Semester ${eEsc(semesterName)}</b></div><div style="padding:11px;border:1px solid #dbeafe;background:#eff6ff;border-radius:11px"><small style="display:block;color:#1d4ed8;font-size:10px;font-weight:900;text-transform:uppercase">Subject</small><b style="display:block;color:#172554;font-size:14px;overflow-wrap:anywhere">${eEsc(subjectName)}</b></div><div style="padding:11px;border:1px solid #fed7aa;background:#fff7ed;border-radius:11px"><small style="display:block;color:#9a3412;font-size:10px;font-weight:900;text-transform:uppercase">Category</small><b style="display:block;color:#7c2d12;font-size:14px">${eEsc(categoryName)}</b></div></div>
+    <div class="de-earning-admin-meta"><span>${pages} original pages</span><span>Potential earning: ₹${amount}</span><span>PDF: ${eEsc(x.fileName||'PDF file')}</span><span>Upload time: ${x.uploadedAt?new Date(Number(x.uploadedAt)).toLocaleString():'-'}</span>${x.subjectCustom===true||x.subjectCustom==='true'?'<span style="color:#7c3aed;font-weight:800">New Subject · Other</span>':''}</div>
     <div class="de-earning-admin-actions"><a href="${eEsc(fileLink)}" target="_blank" rel="noopener"><i class="fa-solid fa-file-pdf"></i> View PDF</a>${status==='pending'?`<button type="button" data-earning-verify="${eEsc(x.uid)}|${eEsc(x.id)}"><i class="fa-solid fa-check"></i> Verify & Approve</button><button type="button" data-earning-reject="${eEsc(x.uid)}|${eEsc(x.id)}"><i class="fa-solid fa-xmark"></i> Reject</button>`:''}${status==='verified'?`<button type="button" data-earning-study-toggle="${eEsc(x.uid)}|${eEsc(x.id)}" class="${x.studyMaterialId?'':'study-upload-action'}"><i class="fa-solid ${x.studyMaterialId?'fa-cloud-arrow-down':'fa-cloud-arrow-up'}"></i> ${x.studyMaterialId?'Unupload from Study Material':'Upload to Study Material'}</button><button type="button" data-earning-delete="${eEsc(x.uid)}|${eEsc(x.id)}" style="background:#fee2e2!important;color:#b91c1c!important;border:1px solid #fecaca!important"><i class="fa-solid fa-trash"></i> Delete Verified</button>`:''}</div>
     ${status==='rejected'?`<p class="de-earning-admin-reason">Rejection reason: ${eEsc(x.rejectionMessage||'No reason entered')}</p>`:''}</article>`;
    }).join(''):'<div class="de-earning-admin-empty">No '+eEsc(earningFilter)+' PDF submissions found.</div>';
@@ -9627,7 +9713,7 @@ const tile=document.getElementById('homeCouponCodesTile');if(tile){tile.setAttri
   }
   // Publish a verified student PDF into the existing Branch Material library.
   // The submission stores the created material ID so the same button can unpublish it.
-  async function toggleEarningStudyMaterial(uid,id,btn){
+  async function toggleEarningStudyMaterial(uid,id,btn,autoPublish=false){
    if(!earningAdminAllowed())throw new Error('Founder access required.');
    // Study Material lives in the Admin Panel Firebase project, not the Student Earning project.
    // Use the explicitly exposed modular Firebase helpers so this handler never depends on
@@ -9641,7 +9727,7 @@ const tile=document.getElementById('homeCouponCodesTile');if(tile){tile.setAttri
    if(String(x.status||'').toLowerCase()!=='verified')throw new Error('Only verified PDFs can be uploaded to Study Material.');
    const existingId=String(x.studyMaterialId||'').trim();
    if(existingId){
-    if(!confirm('इस PDF को Study Material से Unupload करना है?'))return;
+    if(!autoPublish&&!confirm('इस PDF को Study Material से Unupload करना है?'))return;
     btn.disabled=true;
     try{
      await adminFb.set(adminFb.ref(adminDb,'branchMaterials/'+existingId),null);
@@ -9662,23 +9748,72 @@ const tile=document.getElementById('homeCouponCodesTile');if(tile){tile.setAttri
    const rawType=String(x.category||x.materialType||x.materialCategory||x.pdfCategory||x.documentCategory||x.categoryType||x.type||'Notes').trim().toLowerCase();
    const materialType=/practical|pra\.?\s*file/.test(rawType)?'Practical File':/book/.test(rawType)?'Book':/question|important|imp\.?\s*que/.test(rawType)?'Question Bank':'Notes';
    const safeId=('student_'+uid+'_'+id).replace(/[.#$\[\]/]/g,'_');
-   if(!confirm(`इस PDF को ${branch} → Semester ${semester} → ${subject} → ${materialType} में Publish करना है?`))return;
+   if(!autoPublish&&!confirm(`इस PDF को ${branch} → Semester ${semester} → ${subject} → ${materialType} में Publish करना है?`))return;
+   // If student selected "Other", register the new subject in the Admin syllabus first.
+   if(x.subjectCustom===true || x.subjectCustom==='true'){
+    const catalogRef=adminFb.ref(adminDb,'branchSubjectMaster/newCatalog');
+    const catalogSnap=await adminFb.get(catalogRef);
+    const catalog=catalogSnap.exists()?(catalogSnap.val()||{}):{};
+    const normBranch=v=>String(v||'').trim().toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
+    const target=normBranch(branch);
+    const entry=Object.entries(catalog).find(([key,val])=>{
+      const n=normBranch(val?.name||key);
+      return n===target || (target.includes('computer science') && n.includes('computer science'));
+    });
+    if(!entry)throw new Error('इस Branch का Subject Syllabus record नहीं मिला। Admin Panel में पहले Branch syllabus बनाएं।');
+    const [catalogKey,branchData]=entry;
+    const semKey=String(Number(semester));
+    const current=Array.isArray(branchData.semesters?.[semKey])?branchData.semesters[semKey]:[];
+    if(!current.some(v=>normBranch(v)===normBranch(subject))){
+      const updated=[...current,subject];
+      await adminFb.set(adminFb.ref(adminDb,`branchSubjectMaster/newCatalog/${catalogKey}/semesters/${semKey}`),updated);
+      const verifySubject=await adminFb.get(adminFb.ref(adminDb,`branchSubjectMaster/newCatalog/${catalogKey}/semesters/${semKey}`));
+      if(!verifySubject.exists() || !(verifySubject.val()||[]).some(v=>normBranch(v)===normBranch(subject)))
+        throw new Error('नया Subject syllabus में save नहीं हो सका। PDF publish नहीं की गई।');
+    }
+   }
    btn.disabled=true;
    try{
     const now=Date.now();
     const material={
-     id:safeId,title:subject,branch,category:materialType,materialType,materialCategory:materialType,
-     semester,subject,pdfUrl,pdfLink:pdfUrl,fileUrl:pdfUrl,
-     fileName:String(x.fileName||`${subject}.pdf`),contentType:'application/pdf',
-     sourceType:'student-earning-pdf',sourceSubmissionId:id,sourceStudentUid:uid,
-     studentName:String(x.studentName||x.name||'Student'),status:'published',
-     createdAt:now,updatedAt:now,createdBy:earningAuth.currentUser.uid,
-     createdByEmail:earningAuth.currentUser.email||'',updatedBy:earningAuth.currentUser.uid,
-     studentUploaded:true,verifiedSubmission:true
+     id:safeId,
+     title:subject,
+     branch,
+     branchName:branch,
+     category:branch,
+     materialType,
+     materialCategory:materialType,
+     semester,
+     subject,
+     pdfUrl,
+     pdfLink:pdfUrl,
+     fileUrl:pdfUrl,
+     downloadUrl:pdfUrl,
+     fileName:String(x.fileName||`${subject}.pdf`),
+     contentType:'application/pdf',
+     sourceType:'student-earning-pdf',
+     sourceSubmissionId:id,
+     sourceStudentUid:uid,
+     studentName:String(x.studentName||x.name||'Student'),
+     status:'published',
+     createdAt:now,
+     updatedAt:now,
+     createdBy:earningAuth.currentUser.uid,
+     createdByEmail:earningAuth.currentUser.email||'',
+     updatedBy:earningAuth.currentUser.uid,
+     studentUploaded:true,
+     verifiedSubmission:true
     };
     await adminFb.set(adminFb.ref(adminDb,'branchMaterials/'+safeId),material);
     const verify=await adminFb.get(adminFb.ref(adminDb,'branchMaterials/'+safeId));
-    if(!verify.exists()||verify.val()?.pdfUrl!==pdfUrl)throw new Error('Branch Material publish could not be verified.');
+    const saved=verify.exists()?(verify.val()||{}):{};
+    if(!verify.exists()||String(saved.pdfUrl||saved.pdfLink||saved.fileUrl||'')!==pdfUrl||
+       String(saved.branch||saved.branchName||'').trim()!==branch||
+       String(saved.semester||'').trim()!==semester||
+       String(saved.subject||saved.title||'').trim()!==subject||
+       String(saved.materialType||saved.materialCategory||'').trim()!==materialType){
+     throw new Error('Branch Material publish could not be verified with the selected Branch/Semester/Subject/Category.');
+    }
     await eUpdate(submissionRef,{studyMaterialId:safeId,studyMaterialUploaded:true,studyMaterialUploadedAt:now,studyMaterialUploadedBy:earningAuth.currentUser.uid});
    }finally{btn.disabled=false;}
   }
@@ -9723,7 +9858,7 @@ const tile=document.getElementById('homeCouponCodesTile');if(tile){tile.setAttri
    if(e.target.closest('#deEarningAdminRefresh')){loadEarningAdmin();return;}
    const sectionTab=e.target.closest('[data-earning-section]');if(sectionTab){const target=sectionTab.dataset.earningSection;earningPage.querySelectorAll('[data-earning-section]').forEach(b=>{const active=b===sectionTab;b.classList.toggle('active',active);b.setAttribute('aria-selected',active?'true':'false');});earningPage.querySelectorAll('[data-earning-panel]').forEach(panel=>panel.hidden=panel.dataset.earningPanel!==target);return;}
    const tab=e.target.closest('[data-earning-filter]');if(tab){earningFilter=tab.dataset.earningFilter;earningPage.querySelectorAll('[data-earning-filter]').forEach(b=>b.classList.toggle('active',b===tab));renderEarningAdmin();return;}
-   const vb=e.target.closest('[data-earning-verify]');if(vb){const [uid,id]=vb.dataset.earningVerify.split('|');if(!confirm('Approve this PDF and add its earning to the student account?'))return;vb.disabled=true;try{await updateEarningStatus(uid,id,'verified');}catch(err){alert('Verify failed: '+(err.message||err));}finally{vb.disabled=false;}return;}
+   const vb=e.target.closest('[data-earning-verify]');if(vb){const [uid,id]=vb.dataset.earningVerify.split('|');if(!confirm('Approve this PDF, add the earning, and automatically publish it to the selected Branch → Semester → Subject → Category?'))return;vb.disabled=true;try{await updateEarningStatus(uid,id,'verified');await toggleEarningStudyMaterial(uid,id,vb,true);alert('PDF verified and automatically published to Study Material successfully.');loadEarningAdmin();}catch(err){alert('Verification/Publish failed: '+(err.message||err)+'\nPDF may be verified; use Upload to Study Material after fixing the issue.');loadEarningAdmin();}finally{vb.disabled=false;}return;}
    const rb=e.target.closest('[data-earning-reject]');if(rb){const [uid,id]=rb.dataset.earningReject.split('|');const reason=prompt('PDF reject करने का कारण लिखें:');if(!reason?.trim())return;rb.disabled=true;try{await updateEarningStatus(uid,id,'rejected',reason.trim());}catch(err){alert('Reject failed: '+(err.message||err));}finally{rb.disabled=false;}return;}
    const studyBtn=e.target.closest('[data-earning-study-toggle]');if(studyBtn){const [uid,id]=studyBtn.dataset.earningStudyToggle.split('|');studyBtn.disabled=true;try{await toggleEarningStudyMaterial(uid,id,studyBtn);loadEarningAdmin();}catch(err){alert((studyBtn.textContent||'Study Material action')+' failed: '+(err.message||err));}finally{studyBtn.disabled=false;}return;}
    const deleteBtn=e.target.closest('[data-earning-delete]');if(deleteBtn){const [uid,id]=deleteBtn.dataset.earningDelete.split('|');deleteBtn.disabled=true;try{await deleteVerifiedEarningSubmission(uid,id,deleteBtn);loadEarningAdmin();}catch(err){alert('Verified PDF delete failed: '+(err.message||err));}finally{deleteBtn.disabled=false;}return;}

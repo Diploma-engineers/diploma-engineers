@@ -77,6 +77,7 @@ window.MathJax={tex:{inlineMath:[['\\(','\\)']],displayMath:[['\\[','\\]'],['$$'
 <script defer src="https://cdn.jsdelivr.net/npm/dompurify@3.2.6/dist/purify.min.js"></script>
 <script defer src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
 <script defer src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
 </head>
 <body>
 <header><h1>Diploma Engineers – Practical PDF Maker</h1><p>Practical Content + Cover Page + Logo Watermark + 4 Ending Pages</p></header>
@@ -95,8 +96,8 @@ window.MathJax={tex:{inlineMath:[['\\(','\\)']],displayMath:[['\\[','\\]'],['$$'
  <textarea id="content" spellcheck="false"></textarea>
  <div class="actions"><button class="secondary" id="sample">उदाहरण भरें</button><button class="secondary" id="clear">साफ करें</button></div>
  <button class="primary" id="make">Preview तैयार करें</button>
- <button class="primary" id="print">⬇ PDF डाउनलोड / प्रिंट करें</button>
- <div class="note hint"><b>PDF में पेज क्रम:</b><br>1. Cover Image<br>2. आपकी Practical सामग्री (हर नया Practical नए पेज से)<br>3. अंत में चारों Ending Images<br><br>हर Practical पेज पर हल्का Diploma Engineers Logo Watermark और Double Border रहेगा। PDF डाउनलोड के लिए Print Window में Destination: <b>Save as PDF</b>, Paper Size: <b>A4</b> और Background graphics: <b>On</b> चुनें।</div>
+ <button class="primary" id="print">⬇ एक क्लिक में PDF डाउनलोड करें</button>
+ <div class="note hint"><b>PDF में पेज क्रम:</b><br>1. Cover Image<br>2. आपकी Practical सामग्री (हर नया Practical नए पेज से)<br>3. अंत में चारों Ending Images<br><br>हर Practical पेज पर हल्का Diploma Engineers Logo Watermark और Double Border रहेगा। ऊपर वाला बटन दबाते ही PDF अपने-आप डाउनलोड होगी। Print Window खोलने या Save as PDF चुनने की जरूरत नहीं है।</div>
  <p class="hint" id="status">तैयार सामग्री लोड हो रही है…</p>
 </section>
 <section class="preview-wrap">
@@ -221,12 +222,29 @@ async function build(){
 }
 $('make').onclick=build;
 $('print').onclick=async()=>{
+ const button=$('print');
  if(!$('pages').querySelector('.sheet'))await build();
  if(!$('pages').querySelector('.sheet'))return;
- try{if(window.MathJax)await MathJax.typesetPromise([$('pages')]);}catch(e){}
- const imgs=[...$('pages').querySelectorAll('img')];
- await Promise.all(imgs.map(img=>img.complete?Promise.resolve():new Promise(resolve=>{img.onload=resolve;img.onerror=resolve;})));
- window.print();
+ if(!window.html2pdf){alert('PDF Download Library लोड नहीं हुई। Internet चालू करके पेज Reload करें और दोबारा कोशिश करें।');return;}
+ button.disabled=true;button.textContent='PDF बनाई जा रही है…';
+ $('status').textContent='आपकी Practical File को PDF में बदला जा रहा है। कृपया पेज खुला रखें…';
+ try{
+  if(window.MathJax)await MathJax.typesetPromise([$('pages')]);
+  const imgs=[...$('pages').querySelectorAll('img')];
+  await Promise.all(imgs.map(img=>img.complete?Promise.resolve():new Promise(resolve=>{img.onload=resolve;img.onerror=resolve;})));
+  const safeName=($('subject').value||'Diploma_Engineers_Practical').trim().replace(/[^a-z0-9_-]+/gi,'_').replace(/^_+|_+$/g,'')||'Diploma_Engineers_Practical';
+  const options={
+   margin:0,
+   filename:safeName+'_Diploma_Engineers.pdf',
+   image:{type:'jpeg',quality:0.96},
+   html2canvas:{scale:1.7,useCORS:true,allowTaint:false,backgroundColor:'#ffffff',logging:false,scrollX:0,scrollY:0},
+   jsPDF:{unit:'mm',format:'a4',orientation:'portrait',compress:true},
+   pagebreak:{mode:['css','legacy'],avoid:['.sheet','.sheet table','.sheet tr']}
+  };
+  await html2pdf().set(options).from($('pages')).save();
+  $('status').textContent='PDF सफलतापूर्वक डाउनलोड हो गई।';
+ }catch(err){console.error(err);$('status').textContent='PDF डाउनलोड नहीं हो सकी: '+(err.message||err);alert('PDF बनाते समय समस्या आई: '+(err.message||err)+'\nInternet जाँचें और फिर कोशिश करें।');}
+ finally{button.disabled=false;button.textContent='⬇ एक क्लिक में PDF डाउनलोड करें';}
 };
 </script>
 </body></html>

@@ -1,272 +1,147 @@
-const crypto = require('crypto');
+// api/create-order.js
+// Creates a Cashfree order only after verifying the student's Firebase ID token.
+// The amount is always calculated on the server from the Firebase course catalog.
 
 const {
-  getAdmin,
-  requireUser,
+  APP_ORIGIN,
+  getDb,
+  cashfreeEnvironment,
+  cashfreeRequest,
   send,
   cleanId,
+  cleanText,
+  requireUser,
   getCatalogCourse,
-  fetchCashfree
-} = require('./_shared');
+  getCourseName,
+  calculatePayableAmount,
+  getStudentProfile,
+  normalizePhone,
+  newOrderId
+} = require("./_shared");
 
-module.exports = async function handler(req, res) {
-
-  if (req.method !== 'POST') {
-    res.setHeader('Allow', 'POST');
-    return send(res, 405, {
-      success: false,
-      error: 'Method not allowed'
-    });
+module.exports = async function createOrder(req, res) {
+  if (req.method !== "POST") {
+    res.setHeader("Allow", "POST");
+    return send(res, 405, { error: "Method not allowed. Use POST." });
   }
 
   try {
-
-    // 1. Verify Firebase Login
     const user = await requireUser(req);
-
-    // 2. Read Course ID
-    let body = req.body || {};
-
-    if (typeof body === 'string') {
-      try {
-        body = JSON.parse(body);
-      } catch {
-        return send(res, 400, {
-          error: 'Invalid request body'
-        });
-      }
-    }
+    const uid = cleanId(user.uid);
+    const body = req.body && typeof req.body === "object" ? req.body : {};
 
     const courseId = cleanId(body.courseId);
+    const couponCode = cleanText(body.couponCode, 40).toUpperCase();
 
-    if (!courseId) {
-      return send(res, 400, {
-        error: 'Course ID is required'
+    if (!courseId) return send(res, 400, { error: "A valid courseId is required." });
+
+    const db = getDb();
+
+    // Do not create another paid order if this user already has active access.
+    const accessSnap = await db.ref(`courseAccess/${uid}/${courseId}`).once("value");
+    const access = accessSnap.val();
+    if (access && access.status === "approved" && Number(access.expiresAt || 0) > Date.now()) {
+      return send(res, 409, {
+        error: "You already have active access to this course.",
+        courseUnlocked: true
       });
     }
 
-    // 3. Check Existing Course Access
-    const db = getAdmin().database();
-
-    const existing = await db
-      .ref(`courseAccess/${user.uid}/${courseId}`)
-      .get();
-
-    if (existing.exists()) {
-
-      const access = existing.val() || {};
-      const expiry = Number(access.expiresAt || 0);
-
-      if (
-        String(access.status).toLowerCase() === 'approved' &&
-        (!expiry || expiry > Date.now())
-      ) {
-        return send(res, 409, {
-          success: false,
-          alreadyUnlocked: true,
-          error: 'Course is already unlocked'
-        });
-      }
-    }
-
-    // 4. Get Course From Firebase Catalog
     const course = await getCatalogCourse(courseId);
-
-    if (!course || typeof course !== 'object') {
-      return send(res, 404, {
-        error: 'Course not found'
-      });
+    if (!course || typeof course !== "object") {
+      return send(res, 404, { error: "This course was not found in the published course catalog." });
+    }
+    if (course.active === false || course.enabled === false || course.isPublished === false) {
+      return send(res, 400, { error: "This course is not currently available for purchase." });
     }
 
-    // 5. Calculate Price From Server
-    const amount = Number(course.price ?? course.amount);
+    const { baseAmount, amount, coupon } =
+      await calculatePayableAmount(courseId, course, couponCode);
 
-    if (!Number.isFinite(amount) || amount <= 0) {
-      return send(res, 400, {
-        error: 'Invalid course price'
-      });
-    }
-
-    const finalAmount = Number(amount.toFixed(2));
-
-    const courseName = String(
-      course.title ||
-      course.courseName ||
-      course.name ||
-      courseId
-    ).slice(0, 150);
-
-    // 6. Student Profile
-    const profileSnap = await db
-      .ref(`users/${user.uid}`)
-      .get();
-
-    const profile = profileSnap.exists()
-      ? profileSnap.val() || {}
-      : {};
-
-    const phone = String(
-      profile.mobile ||
-      profile.phone ||
-      user.phone_number ||
-      ''
-    ).replace(/\D/g, '').slice(-10);
-
+    const profile = await getStudentProfile(uid);
+    const phone = normalizePhone(
+      profile.mobile || profile.phone || profile.phoneNumber || user.phone_number
+    );
     if (!/^[6-9]\d{9}$/.test(phone)) {
       return send(res, 400, {
-        error: 'Please update your valid 10-digit mobile number in your profile before payment.'
+        error: "Please add a valid 10-digit mobile number to your Diploma Engineers profile before paying."
       });
     }
 
-    const email = String(
-      user.email ||
-      profile.email ||
-      ''
-    ).trim();
-
+    const email = cleanText(user.email || profile.email, 150);
     if (!email) {
-      return send(res, 400, {
-        error: 'Please add a valid email address to your account.'
-      });
+      return send(res, 400, { error: "A verified email address is required for payment." });
     }
 
-    const name = String(
-      user.name ||
-      user.displayName ||
-      profile.name ||
-      'Diploma Student'
-    ).replace(/[^a-zA-Z0-9 ]/g, '').slice(0, 80);
-
-    // 7. Generate Unique Order ID
-    const orderId =
-      'DE_' +
-      Date.now() +
-      '_' +
-      crypto.randomBytes(5).toString('hex');
-
-    // 8. Application URL
-    const base = String(
-      process.env.APP_ORIGIN ||
-      'https://diplomaengineers.vercel.app'
-    ).replace(/\/+$/, '');
-
-    // 9. Create Cashfree Order
-    const cfOrder = await fetchCashfree('/orders', {
-
-      method: 'POST',
-
-      body: JSON.stringify({
-
-        order_id: orderId,
-
-        order_amount: finalAmount,
-
-        order_currency: 'INR',
-
-        customer_details: {
-
-          customer_id: user.uid.slice(0, 50),
-
-          customer_name: name || 'Diploma Student',
-
-          customer_email: email,
-
-          customer_phone: phone
-
-        },
-
-        order_meta: {
-
-          return_url:
-            `${base}/?cashfree_order_id=${encodeURIComponent(orderId)}&course_id=${encodeURIComponent(courseId)}`,
-
-          notify_url:
-            `${base}/api/cashfree-webhook`
-
-        },
-
-        order_note:
-          `Diploma Engineers - ${courseName}`
-
-      })
-
-    });
-
-    // 10. Validate Cashfree Response
-    if (!cfOrder || !cfOrder.payment_session_id) {
-
-      throw new Error(
-        'Cashfree did not return payment_session_id'
-      );
-
-    }
-
-    // 11. Save Pending Order In Firebase
+    const courseName = getCourseName(course, courseId);
+    const orderId = newOrderId(uid, courseId);
     const now = Date.now();
 
-    await db.ref(`cashfreeOrders/${orderId}`).set({
+    const payload = {
+      order_id: orderId,
+      order_amount: amount,
+      order_currency: "INR",
+      customer_details: {
+        customer_id: uid.slice(0, 50),
+        customer_name: cleanText(profile.name || user.name || user.email.split("@")[0], 100),
+        customer_email: email,
+        customer_phone: phone
+      },
+      order_note: cleanText(`Diploma Engineers - ${courseName}`, 250),
+      order_meta: {
+        return_url: `${APP_ORIGIN}/?cashfree_order_id={order_id}`
+      }
+    };
 
+    // Create the Cashfree order first. Only store the returned session ID after
+    // Cashfree has accepted the order.
+    const cashfreeOrder = await cashfreeRequest("/orders", {
+      method: "POST",
+      body: JSON.stringify(payload)
+    });
+
+    if (!cashfreeOrder.payment_session_id) {
+      console.error("[Cashfree] Create order response missing payment_session_id:", cashfreeOrder);
+      return send(res, 502, { error: "Cashfree did not return a payment session. Please try again." });
+    }
+
+    const orderRecord = {
       orderId,
-
-      uid: user.uid,
-
+      uid,
       courseId,
-
       courseName,
+      amount,
+      baseAmount,
+      currency: "INR",
+      couponCode: coupon ? coupon.code : "",
+      couponSource: coupon ? coupon.source : "",
+      paymentGateway: "cashfree",
+      status: "CREATED",
+      cashfreeOrderStatus: cashfreeOrder.order_status || "ACTIVE",
+      paymentSessionId: cashfreeOrder.payment_session_id,
+      createdAt: now,
+      updatedAt: now
+    };
 
-      amount: finalAmount,
+    await db.ref(`cashfreeOrders/${orderId}`).set(orderRecord);
 
-      currency: 'INR',
-
-      status: 'ACTIVE',
-
-      paymentSessionId: cfOrder.payment_session_id,
-
-      cfOrderId: cfOrder.cf_order_id || null,
-
-      createdAt: now
-
-    });
-
-    // 12. Return Checkout Details
     return send(res, 200, {
-
-      success: true,
-
-      orderId,
-
-      paymentSessionId: cfOrder.payment_session_id,
-
-      amount: finalAmount,
-
-      currency: 'INR',
-
-      courseName,
-
-      environment:
-        process.env.CASHFREE_ENV || 'sandbox'
-
+      order_id: orderId,
+      payment_session_id: cashfreeOrder.payment_session_id,
+      mode: cashfreeEnvironment(),
+      amount,
+      currency: "INR",
+      courseName
     });
-
   } catch (error) {
-
-    console.error(
-      '[CASHFREE CREATE ORDER ERROR]',
-      error.message,
-      error.details || ''
-    );
-
-    return send(res, error.status || 500, {
-
-      success: false,
-
-      error:
-        error.status && error.status < 500
-          ? error.message
-          : 'Unable to create Cashfree order. Check server logs and configuration.'
-
+    const status = Number(error.status) || 500;
+    if (status >= 500) {
+      console.error("[Cashfree create-order]", error.message, error.cashfreeResponse || "");
+    }
+    return send(res, status, {
+      error: status >= 500
+        ? "Could not create the Cashfree payment order. Check Vercel function logs and environment variables."
+        : error.message
     });
-
   }
-
 };

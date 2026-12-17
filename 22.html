@@ -8354,6 +8354,7 @@ async function openPayment(courseId){
    const a=await accessValue(courseId).catch(()=>null);if(isApproved(a)){setPaidCardState(courseId,'approved');openCourse(courseId);return;}
    // Cashfree purchases are verified by the server; legacy UTR pending requests do not block checkout.
  }
+ if(String(currentCourse)!==String(courseId))dePendingCashfreeOrderId='';
  currentCourse=courseId;setCouponVisibility(courseId);courseEl.textContent=courseNames[courseId]||getCourseDisplayName(courseId)||courseId;
  const courseRecord=(window.__deAdminCourseCatalog||{})[String(courseId)]||{};
  const courseCard=getCourseCard(courseId);
@@ -8756,50 +8757,59 @@ async function loadCashfreeSDK(){
   document.head.appendChild(sc);
  });return window.__deCashfreeSdkPromise;
 }
+let dePendingCashfreeOrderId='';
 async function submitPurchase(){
  if(!currentCourse||!auth2?.currentUser){showStatus('Please login first.','err');return;}
  const user=auth2.currentUser;
  const couponEnabled=isFirebaseUploadedCourse(currentCourse);
  const typedCoupon=couponEnabled?String(document.getElementById('paymentCouponCode')?.value||'').trim().toUpperCase():'';
- if(couponEnabled&&typedCoupon&&(!appliedCoupon||appliedCoupon.code!==typedCoupon)){
+ if(!dePendingCashfreeOrderId&&couponEnabled&&typedCoupon&&(!appliedCoupon||appliedCoupon.code!==typedCoupon)){
   showStatus('Please apply and verify your coupon code first.','err');return;
  }
- submitEl.disabled=true;submitEl.textContent='Connecting to Cashfree…';showStatus('Creating secure payment session…','warn');
+ submitEl.disabled=true;
  try{
-  const idToken=await user.getIdToken(true);
-  const response=await fetch('/api/create-order',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+idToken},body:JSON.stringify({courseId:String(currentCourse),couponCode:appliedCoupon?.code||''})});
-  const payload=await response.json().catch(()=>({}));
-  if(!response.ok)throw new Error(payload.error||payload.message||('Payment server returned HTTP '+response.status+'. Confirm that the /api backend files are deployed.'));
-  const paymentSessionId=payload.payment_session_id||payload.paymentSessionId||payload.payment_sessionId;
-  const orderId=payload.order_id||payload.orderId;
-  if(!paymentSessionId||!orderId)throw new Error('Payment server response is missing payment_session_id or order_id. Check the create-order API response.');
-  const Cashfree=await loadCashfreeSDK();
-  const mode=String(payload.mode||'sandbox').toLowerCase()==='production'?'production':'sandbox';
-  const cashfree=Cashfree({mode});
-  showStatus('Opening secure Cashfree checkout…','warn');
-  await cashfree.checkout({paymentSessionId,redirectTarget:'_modal'});
-  showStatus('Checkout closed. Verifying payment securely…','warn');
+  let orderId=dePendingCashfreeOrderId;
+  if(!orderId){
+   submitEl.textContent='Connecting to Cashfree…';showStatus('Creating secure payment session…','warn');
+   const idToken=await user.getIdToken(true);
+   const response=await fetch('/api/create-order',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+idToken},body:JSON.stringify({courseId:String(currentCourse),couponCode:appliedCoupon?.code||''})});
+   const payload=await response.json().catch(()=>({}));
+   if(!response.ok){if(payload.courseUnlocked){await accessValue(currentCourse).catch(()=>null);setPaidCardState(currentCourse,'approved');closePayment();openCourse(currentCourse);return;}throw new Error(payload.error||payload.message||('Payment server returned HTTP '+response.status+'.'));}
+   const paymentSessionId=payload.payment_session_id||payload.paymentSessionId||payload.payment_sessionId;
+   orderId=payload.order_id||payload.orderId;
+   if(!paymentSessionId||!orderId)throw new Error('Payment server response is missing payment_session_id or order_id. Check the create-order API response.');
+   const Cashfree=await loadCashfreeSDK();
+   const mode=String(payload.mode||'sandbox').toLowerCase()==='production'?'production':'sandbox';
+   const cashfree=Cashfree({mode});
+   showStatus('Opening secure Cashfree checkout…','warn');
+   try{await cashfree.checkout({paymentSessionId,redirectTarget:'_modal'});}catch(checkoutError){
+    // Keep the order ID so the student can safely verify the same order without creating another one.
+    dePendingCashfreeOrderId=String(orderId);
+    throw checkoutError;
+   }
+   dePendingCashfreeOrderId=String(orderId);
+  }
+  submitEl.textContent='Checking payment…';showStatus('Verifying payment securely with Cashfree…','warn');
   const verifyResponse=await fetch('/api/verify-payment',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+(await user.getIdToken(true))},body:JSON.stringify({orderId,courseId:String(currentCourse)})});
   const verify=await verifyResponse.json().catch(()=>({}));
   if(!verifyResponse.ok)throw new Error(verify.error||verify.message||('Payment verification returned HTTP '+verifyResponse.status+'.'));
   if(verify.paid===true||verify.status==='PAID'||verify.status==='SUCCESS'||verify.courseUnlocked===true){
-   showStatus('Payment verified successfully! Your course is unlocking…','ok');
+   dePendingCashfreeOrderId='';showStatus('Payment verified successfully! Your course is unlocking…','ok');
    if(typeof window.playPaymentSuccessSound==='function')window.playPaymentSuccessSound();
-   const id=currentCourse;
-   await accessValue(id).catch(()=>null);
-   setPaidCardState(id,'approved');
+   const id=currentCourse;await accessValue(id).catch(()=>null);setPaidCardState(id,'approved');
    setTimeout(()=>{closePayment();openCourse(id);},700);
   }else{
-   showStatus(verify.message||'Payment is not confirmed yet. Do not pay again; wait a moment and check your course access.','warn');
+   showStatus((verify.message||'Payment is not confirmed yet.')+' Do not pay again. Tap “Check Payment Again” to verify this same order.','warn');
    submitEl.disabled=false;submitEl.textContent='Check Payment Again';
   }
  }catch(e){
-  console.error('[Diploma Engineers] Cashfree checkout error:',e);
+  console.error('[Diploma Engineers] Cashfree payment error:',e);
   const msg=String(e?.message||e);
-  showStatus(msg.includes('Failed to fetch')?'Could not reach /api/create-order. The Cashfree backend API is missing, not deployed, or the domain is not serving the API. Deploy the api folder and package.json to the same Vercel project, then try again.':msg,'err');
-  submitEl.disabled=false;submitEl.textContent='Retry Cashfree Payment';
+  showStatus(msg.includes('Failed to fetch')?'Could not reach the Cashfree backend. Check that the /api files are deployed and Vercel environment variables are configured.':msg,'err');
+  submitEl.disabled=false;submitEl.textContent=dePendingCashfreeOrderId?'Check Payment Again':'Retry Cashfree Payment';
  }
 }
+
 let selectedCoursePayMethod='qr';
 function selectCoursePayMethod(){ /* Payment method selection is handled inside Cashfree Checkout. */ }
 

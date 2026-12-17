@@ -3928,8 +3928,8 @@ onValue(ref(db,&quot;branchSubjectMaster/newCatalog&quot;),snap=&gt;{
 </article>
 <article class="de-howto-card">
 <div class="de-howto-card-head"><div class="de-howto-icon"><i class="fas fa-play-circle"></i></div><div><h2>5. Buy a Course &amp; Play Course Videos</h2><p class="de-howto-sub">Access paid lessons after the course is approved.</p></div></div>
-<ol><li>Open the Courses/Unlock Courses section and choose the course you want.</li><li>Read the course title, description, included semester/content and price shown on its page before paying.</li><li>Tap <b>Buy</b> or <b>Unlock</b> and follow the payment instructions displayed inside the app.</li><li>Complete payment through the secure Cashfree checkout. Keep your payment confirmation for reference.</li><li>Wait for the payment request to be verified/approved. Do not submit repeated payments just because approval takes time.</li><li>After access is approved, open the course, choose the semester/folder and tap the video or lesson you want to watch. Press the player's Play button; use pause/full-screen controls as needed.</li></ol>
-<div class="de-howto-tip"><b>Video not playing?</b> Check your internet, wait for buffering, try the play button again and reopen the lesson. If access is still locked after successful payment, contact support with the course name and transaction reference—never share your password or OTP.</div>
+<ol><li>Open the Courses/Unlock Courses section and choose the course you want.</li><li>Read the course title, description, included semester/content and price shown on its page before paying.</li><li>Tap <b>Buy</b> or <b>Unlock</b> and follow the payment instructions displayed inside the app.</li><li>Complete payment through the secure Cashfree checkout. Keep your payment confirmation for reference.</li><li>Cashfree verifies the payment automatically. Do not repeat a payment while the first transaction is processing.</li><li>After access is approved, open the course, choose the semester/folder and tap the video or lesson you want to watch. Press the player's Play button; use pause/full-screen controls as needed.</li></ol>
+<div class="de-howto-tip"><b>Video not playing?</b> Check your internet, wait for buffering, try the play button again and reopen the lesson. If access is still locked after successful payment, contact support with the course name and Cashfree order ID—never share your password or OTP.</div>
 </article>
 <article class="de-howto-card">
 <div class="de-howto-card-head"><div class="de-howto-icon"><i class="fas fa-star"></i></div><div><h2>6. Feedback: Why It Matters</h2><p class="de-howto-sub">Help improve the app for every diploma student.</p></div></div>
@@ -8002,13 +8002,6 @@ window.addEventListener('DOMContentLoaded', () => {
 </div>
 </div>
 </div>
-<!-- Tracking modal: same centered card style as the QR/payment modal -->
-<div aria-hidden="true" class="payment-overlay" id="trackingOverlay">
-<div aria-modal="true" class="payment-modal tracking-modal" role="dialog">
-<div class="payment-head tracking-head"><h3>Payment Verification</h3><button class="payment-close" id="trackingClose" type="button">×</button></div>
-<div class="payment-body" id="trackingModalBody"></div>
-</div>
-</div>
 <script>
 (function(){
   const blockedKeys = new Set(['c','u','s','p','a']);
@@ -8050,23 +8043,7 @@ const paidCourseIds=[]; // Hardcoded ₹99 courses removed. Firebase catalog cou
 const courseNames={};
 const overlay=document.getElementById('paymentOverlay'),courseEl=document.getElementById('paymentCourseName'),utrEl={value:'',focus(){}},submitEl=document.getElementById('paymentSubmit'),statusEl=document.getElementById('paymentStatus');
 let db=null,auth2=null,currentUid=null,currentProfile={},currentCourse=null,accessUnsub=null,homeAccessUnsub=null,appliedCoupon=null,currentPaymentAmount=99;
-const COURSE_PAYMENT_UPI_ID='astar22072006-1@okaxis';
-function courseUpiPaymentUri(amount,courseId){
- const value=Math.max(0,Number(amount)||0).toFixed(2);
- const title=String(courseNames[courseId]||getCourseDisplayName(courseId)||courseId||'Diploma Engineers Course').slice(0,70);
- const params=new URLSearchParams({pa:COURSE_PAYMENT_UPI_ID,pn:'Diploma Engineers',am:value,cu:'INR',tn:'Course payment - '+title});
- return 'upi://pay?'+params.toString();
-}
-function loadLocalQrLibrary(){
- if(window.QRCode)return Promise.resolve(window.QRCode);
- if(window.__deQrLibraryPromise)return window.__deQrLibraryPromise;
- window.__deQrLibraryPromise=new Promise((resolve,reject)=>{
-  const script=document.createElement('script');script.src='https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js';script.async=true;
-  script.onload=()=>window.QRCode?resolve(window.QRCode):reject(new Error('QR library did not initialize'));
-  script.onerror=()=>reject(new Error('QR library could not load'));document.head.appendChild(script);
- });return window.__deQrLibraryPromise;
-}
-function refreshCoursePaymentQR(){ /* Cashfree hosts all payment methods and QR options in its secure checkout. */ }
+function refreshCoursePaymentQR(){ /* Payment methods are provided only by Cashfree Checkout. */ }
 
 // Coupon entry is enabled only for courses loaded from the Firebase Admin catalog.
  // Founder-created Admin coupons are validated from the Admin Firebase public index.
@@ -8425,35 +8402,25 @@ function setPaidCardState(courseId,state){
   if(isFirebaseCourse){
     const buy=card.querySelector('[data-admin-course-buy]');
     const explore=card.querySelector('[data-admin-course-explore]');
-    if(badge){badge.textContent=state==='approved'?'✓ ACCESS GRANTED':`₹${getCoursePrice(courseId)} • UPI`;badge.classList.add('paid-badge');}
+    if(badge){badge.textContent=state==='approved'?'✓ ACCESS GRANTED':`₹${getCoursePrice(courseId)} • Cashfree`;badge.classList.add('paid-badge');}
     if(previousState!==state)removeTrackingCard(card);
     if(explore){explore.innerHTML='<i class="fa-solid fa-compass"></i> Explore';explore.onclick=e=>{e.preventDefault();e.stopPropagation();openCourse(courseId);};}
     if(buy){
       buy.style.display=state==='approved'?'none':'inline-flex';
-      if(state==='pending'){
-        buy.innerHTML='<i class="fa-solid fa-route"></i> Track Payment';
-        buy.setAttribute('aria-label','Track course payment verification');
-        buy.onclick=e=>{e.preventDefault();e.stopPropagation();showTrackingOnCard(courseId);};
-      }else{
-        buy.innerHTML='<i class="fa-solid fa-qrcode"></i> Buy Course ₹'+getCoursePrice(courseId);
-        buy.setAttribute('aria-label','Buy course');
-        buy.onclick=e=>{e.preventDefault();e.stopPropagation();openPayment(courseId);};
-      }
+      buy.innerHTML='<i class="fa-solid fa-lock"></i> Buy Course ₹'+getCoursePrice(courseId);
+      buy.setAttribute('aria-label','Buy course with Cashfree');
+      buy.onclick=e=>{e.preventDefault();e.stopPropagation();openPayment(courseId);};
     }
     card.onclick=e=>{if(e.target.closest('button,a,input,select,textarea'))return;openCourse(courseId);};
     return;
   }
   const btn=card.querySelector('button'); if(!btn)return;
-  if(badge){badge.textContent='₹'+getCoursePrice(courseId)+' • UPI';badge.classList.add('paid-badge');}
+  if(badge){badge.textContent='₹'+getCoursePrice(courseId)+' • Cashfree';badge.classList.add('paid-badge');}
   if(previousState!==state) removeTrackingCard(card);
   if(state==='approved'){
     btn.innerHTML='<i class="fa-solid fa-unlock"></i> Access Your Course';
     btn.onclick=e=>{e.preventDefault();e.stopPropagation();openCourse(courseId);};
     card.onclick=e=>{if(e.target.closest('button,a,input,select,textarea'))return;openCourse(courseId);};
-  }else if(state==='pending'){
-    btn.innerHTML='<i class="fa-solid fa-route"></i> Access Your Course';
-    btn.onclick=e=>{e.preventDefault();e.stopPropagation();showTrackingOnCard(courseId);};
-    card.onclick=e=>{if(e.target.closest('button,a,input,select,textarea'))return;showTrackingOnCard(courseId);};
   }else{
     btn.innerHTML='<i class="fa-solid fa-lock"></i> Pay ₹'+getCoursePrice(courseId)+' & Access';
     btn.onclick=e=>{e.preventDefault();e.stopPropagation();openPayment(courseId);};
@@ -8467,16 +8434,14 @@ async function syncPaidCardState(courseId){
   const access=await accessValue(courseId).catch(()=>null);
   if(isApproved(access)){
     setPaidCardState(courseId,'approved');
-    if(previous==='pending' && card?.dataset.approvalOpened!=='1'){
+    if(previous!=='approved' && card?.dataset.approvalOpened!=='1'){
       card.dataset.approvalOpened='1';
       showVerifyTick();
       setTimeout(()=>openCourse(courseId),650);
     }
     return;
   }
-  const purchase=await getLatestPurchase(courseId);
-  if(purchase && String(purchase.status||'').toLowerCase()==='pending') setPaidCardState(courseId,'pending');
-  else setPaidCardState(courseId,'unpaid');
+  setPaidCardState(courseId,'unpaid');
 }
 async function applyPaidCards(){
   paidCourseIds.forEach(id=>{
@@ -8699,22 +8664,11 @@ function renderCourseTracking(courseId,state='pending',data=null){
 }
 async function getLatestPurchase(courseId){
   if(!db||!currentUid)return null;
-  // Private per-user index avoids granting students read access to all purchases.
-  const idx=await get(ref(db,`userPurchaseIndex/${currentUid}/${courseId}`)).catch(()=>null);
-  if(idx&&idx.exists()){
-    const key=String(idx.val()?.purchaseId||idx.val()?.key||'');
-    if(key){const one=await get(ref(db,`utrPurchases/${key}`)).catch(()=>null);if(one&&one.exists())return {key,...(one.val()||{})};}
-  }
-  // Legacy nested records remain readable for older purchases.
-  const s=await get(ref(db,`utrPurchases/${currentUid}/${courseId}`)).catch(()=>null);
-  if(s&&s.exists()){let latest=null;s.forEach(x=>{latest={key:x.key,...(x.val()||{})};});if(latest)return latest;}
-  // Flat purchase records are indexed by userPurchaseIndex. If that index is
-  // temporarily unreadable, use the last submitted details on this device.
-  try{
-    const raw=localStorage.getItem('de_last_course_purchase_'+currentUid+'_'+courseId);
-    if(raw){const local=JSON.parse(raw);if(local&&String(local.uid)===String(currentUid)&&String(local.courseId)===String(courseId))return local;}
-  }catch(e){}
-  return null;
+  const snap=await get(ref(db,`cashfreePurchases/${currentUid}/${courseId}`)).catch(()=>null);
+  if(!snap||!snap.exists())return null;
+  let latest=null;
+  snap.forEach(child=>{latest={key:child.key,...(child.val()||{})};});
+  return latest;
 }
 async function refreshCourseTracking(courseId){await syncPaidCardState(courseId);}
 async function refreshAllCourseTracking(){
@@ -8849,7 +8803,7 @@ async function submitPurchase(){
 let selectedCoursePayMethod='qr';
 function selectCoursePayMethod(){ /* Payment method selection is handled inside Cashfree Checkout. */ }
 
-submitEl.addEventListener('click',submitPurchase);document.getElementById('applyCouponBtn')?.addEventListener('click',applyPaymentCoupon);document.getElementById('paymentCouponCode')?.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();applyPaymentCoupon();}});document.getElementById('paymentClose').addEventListener('click',closePayment);document.getElementById('trackingClose').addEventListener('click',closeTracking);overlay.addEventListener('click',e=>{if(e.target===overlay)closePayment();});document.getElementById('trackingOverlay').addEventListener('click',e=>{if(e.target.id==='trackingOverlay')closeTracking();});document.addEventListener('keydown',e=>{if(e.key==='Escape')closePayment();});
+submitEl.addEventListener('click',submitPurchase);document.getElementById('applyCouponBtn')?.addEventListener('click',applyPaymentCoupon);document.getElementById('paymentCouponCode')?.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();applyPaymentCoupon();}});document.getElementById('paymentClose').addEventListener('click',closePayment);overlay.addEventListener('click',e=>{if(e.target===overlay)closePayment();});document.addEventListener('keydown',e=>{if(e.key==='Escape')closePayment();});
 document.querySelector('#notesPage .grid-2')?.addEventListener('click',e=>{
  const card=e.target.closest('.card-box');if(!card)return;
  const call=card.getAttribute('onclick')||'';let key=(call.match(/navigateTo\(['\"]([^'\"]+)['\"]\)/)||[])[1];
@@ -8858,9 +8812,6 @@ document.querySelector('#notesPage .grid-2')?.addEventListener('click',e=>{
 },true);
 const originalNavigate=window.navigateTo;window.navigateTo=async function(pageId){if(paidCourseIds.includes(pageId)){if(!currentUid){alert('Please login first.');return;}const access=await accessValue(pageId).catch(()=>null);if(isApproved(access))return originalNavigate.apply(this,arguments);return openPayment(pageId);}return originalNavigate.apply(this,arguments);};
 const existingApps=getApps(),existingApp=existingApps[0];if(existingApp){db=getDatabase(existingApp);auth2=getAuth(existingApp);onAuthStateChanged(auth2,user=>{if(user)loadProfile(user);else{currentUid=null;if(homeAccessUnsub){homeAccessUnsub();homeAccessUnsub=null;}restoreHomeUnlockCard();}});}
-
-// Keep tracking cards synced with the existing Firebase admin verification writes.
-setInterval(()=>{ if(currentUid && document.visibilityState==='visible') refreshAllCourseTracking(); }, 12000);
 
 // Course cards are loaded dynamically. Re-apply the same purchase state whenever
 // the Course Section is rendered/refreshed, without changing the existing fetch flow.
@@ -13480,30 +13431,13 @@ body.de-authenticated #app { display: block !important; visibility: visible !imp
 
 <style id="de-course-payment-bottom-sheet">
 #paymentOverlay.payment-overlay{align-items:flex-end!important;justify-content:center!important;padding:0!important;background:rgba(8,15,30,.58)!important;backdrop-filter:blur(4px)!important;overflow:hidden!important}
-#paymentOverlay .payment-modal{width:min(620px,100%)!important;max-width:100%!important;max-height:92vh!important;height:auto!important;margin:0!important;border-radius:24px 24px 0 0!important;overflow:hidden!important;display:flex!important;flex-direction:column!important;animation:dePaySheetIn .32s cubic-bezier(.2,.8,.2,1) both}
+#paymentOverlay .payment-modal{width:min(620px,100%)!important;max-width:100%!important;max-height:92vh!important;margin:0!important;border-radius:24px 24px 0 0!important;overflow:hidden!important;display:flex!important;flex-direction:column!important;animation:dePaySheetIn .32s cubic-bezier(.2,.8,.2,1) both}
 #paymentOverlay .payment-head{flex:0 0 auto!important;padding:15px 18px!important;background:linear-gradient(135deg,#123b75,#2563eb)!important}
-#paymentOverlay .payment-head h3{font-size:17px!important;font-weight:850!important}
 #paymentOverlay .payment-body{overflow-y:auto!important;overscroll-behavior:contain!important;padding:16px 18px calc(22px + env(safe-area-inset-bottom))!important}
-#paymentOverlay .payment-course{font-size:16px!important;color:#172554!important;margin-bottom:5px!important}
-#paymentOverlay .payment-price{font-size:25px!important;color:#0f766e!important;margin-bottom:14px!important}
-#paymentOverlay .coupon-box{display:block!important}
-#paymentOverlay .coupon-box[aria-hidden="true"]{display:none!important}
-#paymentOverlay .de-payment-methods{display:block!important;margin:13px 0 12px!important}
-#paymentOverlay .de-payment-section-title{font-size:13px;font-weight:850;color:#172554;margin:0 0 9px}
-#paymentOverlay .de-payment-method-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
-#paymentOverlay .de-pay-method{min-width:0;min-height:62px;border:1px solid #dbe4f0;border-radius:13px;background:#fff;color:#1e293b;display:flex;align-items:center;justify-content:center;gap:7px;flex-direction:column;padding:8px 5px;cursor:pointer;font:inherit}
-#paymentOverlay .de-pay-method b{font-size:11px;font-weight:800}
-#paymentOverlay .de-pay-icon{display:grid;place-items:center;width:25px;height:25px;border-radius:8px;background:#eff6ff;color:#1d4ed8;font-size:15px;font-weight:900}
-#paymentOverlay .de-pay-method.active{border:2px solid #2563eb;background:#eff6ff;color:#1d4ed8;padding:7px 4px}
-#paymentOverlay .de-payment-method-hint{font-size:11px;color:#64748b;margin-top:8px;line-height:1.4}
-#paymentOverlay .payment-qr{width:min(210px,62vw)!important;max-height:210px!important;margin:9px auto 10px!important}
-#paymentOverlay .payment-note{font-size:11px!important;margin-bottom:12px!important}
-#paymentOverlay #paymentUTR{display:block!important;width:100%!important;box-sizing:border-box!important}
-#paymentOverlay label[for="paymentUTR"]{display:block!important}
-#paymentOverlay #paymentSubmit{display:block!important;width:100%!important}
+#paymentOverlay .de-cashfree-info{display:block!important}
+#paymentOverlay #paymentUTR,#paymentOverlay [name="utr"],#paymentOverlay [name="transactionId"],#paymentOverlay label[for*="UTR" i],#paymentOverlay .payment-qr,#paymentOverlay .payment-note,#paymentOverlay .de-payment-methods,#paymentOverlay .de-pay-method{display:none!important}
 @keyframes dePaySheetIn{from{transform:translateY(100%);opacity:.65}to{transform:translateY(0);opacity:1}}
 @media(min-width:700px){#paymentOverlay .payment-modal{border-radius:22px!important;margin:18px!important;max-height:88vh!important}}
-@media(max-width:380px){#paymentOverlay .payment-body{padding:13px 13px calc(18px + env(safe-area-inset-bottom))!important}#paymentOverlay .de-payment-method-grid{gap:6px}#paymentOverlay .de-pay-method{min-height:58px}}
 </style>
 
 <style id="de-payment-card-fit-and-qr-toggle">
@@ -14152,7 +14086,18 @@ window.adminDEEarningReject=async(student,id)=>{
 <style id="de-cashfree-final-cleanup">
 #paymentOverlay #paymentUTR,#paymentOverlay [name="utr"],#paymentOverlay [name="transactionId"],#paymentOverlay label[for="paymentUTR"],#paymentOverlay label[for*="UTR" i],#paymentOverlay .payment-qr,#paymentOverlay .payment-note,#paymentOverlay .de-payment-methods,#paymentOverlay .de-pay-method,#paymentOverlay .utr-input:not(#paymentCouponCode){display:none!important}
 </style>
+<style id="de-cashfree-final-utr-removal">
+#paymentOverlay #paymentUTR,
+#paymentOverlay [name="utr"],
+#paymentOverlay [name="transactionId"],
+#paymentOverlay label[for="paymentUTR"],
+#paymentOverlay label[for*="UTR" i],
+#paymentOverlay .payment-qr,
+#paymentOverlay .payment-note,
+#paymentOverlay .de-payment-methods,
+#paymentOverlay .de-pay-method,
+#paymentOverlay .utr-input:not(#paymentCouponCode){display:none!important}
+#paymentOverlay .de-cashfree-info{display:block!important}
+</style>
 </body>
 </html>
-
-<style id="de-final-remove-utr">#paymentOverlay #paymentUTR,#paymentOverlay label[for="paymentUTR"],#paymentOverlay .payment-qr,#paymentOverlay .payment-note,#paymentOverlay .de-payment-methods{display:none!important}</style>

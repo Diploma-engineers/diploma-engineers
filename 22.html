@@ -3059,6 +3059,38 @@ body:not(.de-special-user) .feedback-admin-actions{display:none!important}
 </style>
 
 
+<style id="de-gift-order-tracking-style">
+.de-gift-order-card{cursor:pointer;transition:transform .18s,box-shadow .18s}
+.de-gift-order-card:hover{transform:translateY(-2px);box-shadow:0 8px 24px rgba(15,23,42,.10)}
+.de-gift-claim.is-claimed{background:#e2e8f0!important;color:#334155!important}
+.de-gift-order-page{display:none;position:fixed;inset:0;z-index:2147483200;background:#f1f5f9;overflow:auto;padding:18px}
+.de-gift-order-page.show{display:block}
+.de-gift-order-wrap{width:min(100%,760px);margin:0 auto;padding:8px 0 34px}
+.de-gift-order-back{border:0;background:#fff;border-radius:11px;padding:10px 14px;font-weight:800;color:#1e293b;box-shadow:0 2px 10px #0f172a12;cursor:pointer}
+.de-gift-order-heading{margin:18px 0 14px;color:#0f172a}
+.de-gift-order-heading h2{margin:0 0 5px;font-size:23px;font-weight:900}
+.de-gift-order-heading p{margin:0;color:#64748b;font-size:13px}
+.de-gift-order-summary,.de-gift-tracking-card{background:#fff;border:1px solid #e2e8f0;border-radius:17px;padding:18px;margin:12px 0;box-shadow:0 5px 20px #0f172a08}
+.de-gift-order-summary{display:flex;align-items:center;gap:15px}
+.de-gift-order-summary .de-gift-art{width:58px;height:58px;flex:0 0 58px}
+.de-gift-order-summary strong{display:block;color:#0f172a;font-size:16px}
+.de-gift-order-summary small{display:block;color:#64748b;margin-top:4px}
+.de-gift-verified{display:flex;align-items:center;gap:10px;background:#ecfdf5;border:1px solid #a7f3d0;color:#047857;border-radius:13px;padding:13px 15px;margin:12px 0;font-weight:800}
+.de-gift-verified i{font-size:22px}
+.de-gift-tracking-title{font-size:17px;font-weight:900;color:#0f172a;margin:0 0 17px}
+.de-gift-track-step{display:flex;gap:13px;position:relative;padding:0 0 23px}
+.de-gift-track-step:last-child{padding-bottom:0}
+.de-gift-track-rail{width:28px;flex:0 0 28px;display:flex;justify-content:center;position:relative}
+.de-gift-track-rail:after{content:"";position:absolute;top:25px;bottom:-1px;width:2px;background:#e2e8f0}
+.de-gift-track-step:last-child .de-gift-track-rail:after{display:none}
+.de-gift-track-dot{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;background:#e2e8f0;color:#64748b;font-size:12px;z-index:1}
+.de-gift-track-step.done .de-gift-track-dot{background:#dcfce7;color:#15803d}
+.de-gift-track-step.active .de-gift-track-dot{background:#2563eb;color:#fff;box-shadow:0 0 0 5px #dbeafe}
+.de-gift-track-copy strong{display:block;color:#1e293b;font-size:14px}
+.de-gift-track-copy small{display:block;color:#64748b;font-size:12px;margin-top:3px;line-height:1.5}
+.de-gift-order-note{font-size:12px;line-height:1.6;color:#64748b;background:#f8fafc;border-radius:11px;padding:12px;margin-top:14px}
+@media(max-width:520px){.de-gift-order-page{padding:12px}.de-gift-order-summary,.de-gift-tracking-card{padding:14px}}
+</style>
 <style id="de-gift-claim-modal-style">
 .de-gift-claim-modal{display:none;position:fixed;inset:0;z-index:2147483000;background:rgba(15,23,42,.66);padding:16px;align-items:center;justify-content:center}
 .de-gift-claim-modal.show{display:flex}
@@ -6242,7 +6274,13 @@ window.addEventListener('DOMContentLoaded', () => {
       if(!earnedGifts.length){
         giftList.innerHTML=`<div class="de-gift-empty-motivation"><div class="de-gift-empty-icon"><span>🎁</span><span class="de-sad-face">😔</span></div><strong>You are not win any gift yet!</strong><p>Complete the gift milestone levels to see your earned gifts here. Your gifts will appear here automatically after completing the required coin level.</p><span class="de-gift-motivation-badge"><i class="fas fa-gift"></i> Keep earning coins</span></div>`;
       }else{
-        giftList.innerHTML=earnedGifts.map(({goal,n,gift})=>`<div class="de-gift-card unlocked"><div class="de-gift-art ${gift.kind}"><i class="${gift.icon}"></i></div><div class="de-gift-copy"><strong>Level ${n}: ${gift.name}</strong><small>${goal.toLocaleString("en-IN")} Coins milestone</small><span>Gift unlocked · Ready to claim</span></div><button type="button" class="de-gift-claim" onclick="claimInviteGift(${n})">Claim</button></div>`).join("");
+        const claimStates=await Promise.all(earnedGifts.map(async item=>{try{const snap=await get(ref(db,`giftClaims/${user.uid}/${item.n}`));return {level:item.n,data:snap.exists()?snap.val():null};}catch(e){return {level:item.n,data:null};}}));
+        const claimMap=new Map(claimStates.map(x=>[x.level,x.data]));
+        giftList.innerHTML=earnedGifts.map(({goal,n,gift})=>{
+          const claim=claimMap.get(n),claimed=!!claim&&["Submitted","Verified","Processing","Shipped","Out for Delivery","Out for delivery","Delivered","Claimed"].includes(String(claim.status||""));
+          const cardAction=claimed?`onclick="openDEGiftOrder(${n})" role="button" tabindex="0" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openDEGiftOrder(${n})}"`:`onclick="claimInviteGift(${n})" role="button" tabindex="0" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();claimInviteGift(${n})}"`;
+          return `<div class="de-gift-card unlocked de-gift-order-card" ${cardAction} data-gift-level="${n}"><div class="de-gift-art ${gift.kind}"><i class="${gift.icon}"></i></div><div class="de-gift-copy"><strong>Level ${n}: ${gift.name}</strong><small>${goal.toLocaleString("en-IN")} Coins milestone</small><span>${claimed?"Claimed · Track your order":"Gift unlocked · Ready to claim"}</span></div><button type="button" class="de-gift-claim ${claimed?"is-claimed":""}" onclick="${claimed?`event.stopPropagation();showDEAlreadyClaimed(${n})`:`event.stopPropagation();claimInviteGift(${n})`}" ${claimed?"":" "}>${claimed?"Claimed":"Claim"}</button></div>`;
+        }).join("");
       }
     }
     const hubRewards=document.getElementById("coinHubRewardList"),hubGifts=document.getElementById("coinHubGiftList");
@@ -6261,6 +6299,31 @@ window.addEventListener('DOMContentLoaded', () => {
     if(rp)rp.style.display=rewards?"block":"none";if(gp)gp.style.display=rewards?"none":"block";
     if(rt)rt.classList.toggle("active",rewards);if(gt)gt.classList.toggle("active",!rewards);
   };
+  window.showDEAlreadyClaimed=function(level){
+    const msg=document.getElementById("deGiftAlreadyClaimedToast");
+    if(msg){msg.textContent="Already Claimed";msg.classList.add("show");clearTimeout(window.__deGiftToastTimer);window.__deGiftToastTimer=setTimeout(()=>msg.classList.remove("show"),2200);}
+    else alert("Already Claimed");
+  };
+  window.openDEGiftOrder=async function(level){
+    const user=auth.currentUser;if(!user){alert("Order देखने के लिए पहले login करें।");return;}
+    const n=Number(level),snap=await get(ref(db,`giftClaims/${user.uid}/${n}`));
+    if(!snap.exists()){alert("इस gift की claim अभी submit नहीं हुई है।");return;}
+    const claim=snap.val(),giftName=claim.giftName||"Gift",status=String(claim.status||claim.claimStatus||"Submitted"),isCampus=/campus admin/i.test(String(claim.giftName||""));
+    let page=document.getElementById("deGiftOrderPage");
+    if(!page){page=document.createElement("div");page.id="deGiftOrderPage";page.className="de-gift-order-page";page.innerHTML=`<div class="de-gift-order-wrap"><button class="de-gift-order-back" type="button" onclick="closeDEGiftOrder()"><i class="fas fa-arrow-left"></i> Back to My Gifts</button><header class="de-gift-order-heading"><h2>Gift Claim Details</h2><p>आपके gift claim की जानकारी और verification status</p></header><div id="deGiftOrderSummary"></div><div id="deGiftOrderVerified"></div><section class="de-gift-tracking-card" id="deGiftOrderTrackingCard"><h3 class="de-gift-tracking-title">Order Tracking</h3><div id="deGiftOrderTimeline"></div></section><section class="de-gift-tracking-card" id="deGiftOrderDetailsCard"><h3 class="de-gift-tracking-title">Delivery Details</h3><div id="deGiftOrderDetails"></div></section></div>`;document.body.appendChild(page);}
+    const steps=isCampus?[{keys:["Submitted","Claimed","Order Placed"],title:"Form Submitted",desc:"आपका Campus Admin form प्राप्त हो गया है।"},{keys:["Verified","Approved"],title:"Verified",desc:"आपकी Campus Admin request verify हो गई है।"}]:[{keys:["Submitted","Claimed","Order Placed"],title:"Order Placed",desc:"आपकी gift claim request सफलतापूर्वक प्राप्त हुई।"},{keys:["Verified","Approved"],title:"Verified",desc:"आपकी जानकारी verify कर दी गई है।"}];
+    let active=0;steps.forEach((step,i)=>{if(step.keys.some(k=>k.toLowerCase()===status.toLowerCase()))active=i;});
+    const summary=document.getElementById("deGiftOrderSummary");
+    const escOrder=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+    summary.innerHTML=`<div class="de-gift-order-summary"><div class="de-gift-art"><i class="fas fa-gift"></i></div><div><strong>${escOrder(giftName)}</strong><small>Order ID: DE-GIFT-${user.uid.slice(0,6).toUpperCase()}-${n} · Level ${n}</small><small>Claimed: ${claim.createdAt?new Date(claim.createdAt).toLocaleString("en-IN"):"—"}</small></div></div>`;
+    document.getElementById("deGiftOrderVerified").innerHTML=active>=1?`<div class="de-gift-verified"><i class="fas fa-shield-check"></i><span>Verified — आपका gift claim verify हो चुका है।</span></div>`:`<div class="de-gift-verified" style="background:#eff6ff;border-color:#bfdbfe;color:#1d4ed8"><i class="fas fa-clipboard-check"></i><span>Form Submitted — verification pending</span></div>`;
+    const details=claim.details||{};const detailHtml=Object.entries(details).map(([k,v])=>`<p style="margin:7px 0;color:#475569;font-size:13px"><b>${escOrder(k.replace(/([A-Z])/g," $1"))}:</b> ${escOrder(v)}</p>`).join("");
+    if(isCampus){document.getElementById("deGiftOrderTrackingCard").innerHTML=`<h3 class="de-gift-tracking-title">Campus Admin Status</h3>${active>=1?'<div class="de-gift-verified"><i class="fas fa-shield-check"></i><span>Verified</span></div>':'<div class="de-gift-verified" style="background:#eff6ff;border-color:#bfdbfe;color:#1d4ed8"><i class="fas fa-clock"></i><span>Verification Pending</span></div>'}<h3 class="de-gift-tracking-title" style="margin-top:18px">Contact</h3><p style="font-size:13px;color:#475569">सहायता के लिए <a href="mailto:astar22072006@gmail.com">astar22072006@gmail.com</a> पर संपर्क करें।</p>`;document.getElementById("deGiftOrderDetailsCard").innerHTML=`<h3 class="de-gift-tracking-title">Campus Admin Form Details</h3>${detailHtml}`;}
+    else{document.getElementById("deGiftOrderTimeline").innerHTML=steps.map((step,i)=>`<div class="de-gift-track-step ${i<active?"done":i===active?"active":""}"><div class="de-gift-track-rail"><span class="de-gift-track-dot"><i class="fas ${i<active?"fa-check":i===active?"fa-circle":"fa-minus"}"></i></span></div><div class="de-gift-track-copy"><strong>${step.title}</strong><small>${step.desc}${i===active?" · Current Status":""}</small></div></div>`).join("");document.getElementById("deGiftOrderDetails").innerHTML=detailHtml||"<p>No delivery details available.</p>";}
+    page.classList.add("show");document.body.style.overflow="hidden";
+  };
+  window.closeDEGiftOrder=function(){const p=document.getElementById("deGiftOrderPage");if(p)p.classList.remove("show");document.body.style.overflow="";};
+  if(!document.getElementById("deGiftAlreadyClaimedToast")){const t=document.createElement("div");t.id="deGiftAlreadyClaimedToast";t.textContent="Already Claimed";t.style.cssText="position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#0f172a;color:#fff;padding:11px 18px;border-radius:999px;font-weight:800;font-size:13px;z-index:2147483500;opacity:0;pointer-events:none;transition:opacity .2s";document.head.insertAdjacentHTML("beforeend",'<style>#deGiftAlreadyClaimedToast.show{opacity:1!important}</style>');document.body.appendChild(t);}
   window.claimInviteGift=function(level){
     const user=auth.currentUser;
     if(!user){alert("Gift claim करने के लिए पहले login करें।");return;}
@@ -6309,7 +6372,7 @@ window.addEventListener('DOMContentLoaded', () => {
     try{
       const claimRef=ref(db,`giftClaims/${uid}/${level}`);
       const prior=await get(claimRef);
-      if(prior.exists()&&["Submitted","Approved","Processing","Claimed"].includes(String(prior.val()?.status||""))){status.textContent="इस gift की claim पहले ही submit हो चुकी है।";submit.disabled=false;submit.textContent="Submit Claim";return;}
+      if(prior.exists()&&["Submitted","Approved","Verified","Processing","Shipped","Out for Delivery","Out for delivery","Delivered","Claimed"].includes(String(prior.val()?.status||""))){status.textContent="Already Claimed — इस gift की claim पहले ही submit हो चुकी है।";submit.disabled=true;submit.textContent="Claimed";return;}
       await set(claimRef,claimData);
       let emailQueued=false;
       try{

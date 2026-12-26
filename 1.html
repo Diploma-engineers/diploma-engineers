@@ -2378,11 +2378,11 @@ body { overflow-x:hidden; }
 <div class="promo-grid">
 <div class="promo-field"><label for="promoTitle">Promotion Title</label><input id="promoTitle" maxlength="100" placeholder="Example: Maths Special / VG Pass" type="text"/></div>
 <div class="promo-field"><label for="promoCourse">Select Course (optional)</label><select id="promoCourse"><option value="">No course selected</option></select><small style="color:#64748b;font-size:11px">Course select karte hi Course Catalog ki original thumbnail automatically use hogi; alag image upload karne ki zaroorat nahi.</small></div>
-<div class="promo-field full" id="promoCustomImageWrap"><label for="promoImage">Promotion Image (optional when course selected)</label><input accept="image/*" id="promoImage" type="file"/><small id="promoImageHelp" style="color:#64748b;font-size:11px">Uploaded image popup mein original aspect ratio ke saath dikhegi. Agar image upload nahi ki aur course selected hai, to course thumbnail use hogi.</small><img alt="Promotion banner preview" class="promo-preview" id="promoImagePreview"/></div>
+<div class="promo-field full" id="promoCustomImageWrap"><label for="promoImageFile">Promotion Image Upload (Cloudinary)</label><input id="promoImageFile" type="file" accept="image/png,image/jpeg,image/webp,image/gif"/><small style="color:#64748b;font-size:11px">JPG, PNG या WEBP इमेज चुनें (अधिकतम 10 MB)। Save Promotion दबाने पर इमेज Cloudinary पर अपलोड होकर अपने-आप Firebase में सेव होगी।</small><label for="promoImageUrl" style="margin-top:8px">या Promotion Image Link (URL)</label><input id="promoImageUrl" placeholder="https://example.com/promotion-banner.jpg" type="url" inputmode="url"/><small id="promoImageHelp" style="color:#64748b;font-size:11px">अपलोड की गई इमेज URL से प्राथमिकता पाएगी। Course select करने पर image खाली छोड़ सकते हैं; course thumbnail अपने-आप इस्तेमाल होगी।</small><img alt="Promotion banner preview" class="promo-preview" id="promoImagePreview"/></div>
 <div class="promo-field"><label for="promoPriceType">Price Type</label><select id="promoPriceType"><option value="free">Free</option><option value="money">Money / Paid</option></select></div>
 <div class="promo-field" id="promoPriceWrap"><label for="promoPrice">Price (₹)</label><input id="promoPrice" min="0" placeholder="99" step="1" type="number"/></div>
 <div class="promo-field"><label for="promoButtonType">Button Action</label><select id="promoButtonType"><option value="explore">Explore Now</option><option value="buy">Buy Now</option></select><small style="color:#64748b;font-size:11px">Course select hone par Explore = course open, Buy = us course ka payment card open.</small></div>
-<div class="promo-field"><label for="promoLink">External Link (optional)</label><input id="promoLink" placeholder="https://..." type="url"/><small style="color:#64748b;font-size:11px">Course select hone par Button Action ke hisaab se app direct course open / payment card open karega. External link tab use hoga jab course select nahi hai.</small></div>
+<div class="promo-field"><label for="promoLink">External Link (optional)</label><input id="promoLink" placeholder="https://..." type="url"/><small style="color:#64748b;font-size:11px">Course select na ho to YouTube video, Shorts, channel (@handle), playlist ya kisi bhi HTTPS link ko yahan paste karein. Promotion button dabate hi wahi link khulega.</small></div>
 <div class="promo-field"><label for="promoValidUntil">Offer Valid Until (optional)</label><input id="promoValidUntil" type="datetime-local"/></div>
 <div class="promo-field full"><label class="promo-toggle"><input checked="" id="promoActive" type="checkbox"/> Publish / Active — show this promotion in the App</label></div>
 </div>
@@ -4378,13 +4378,21 @@ loginBtn.addEventListener("click", async () => {
         // Do not assume the admin/catalog project's UID is the same in this separate project.
         // Only provision the known Founder in the purchase project automatically.
         // Never grant /utrPurchases access to every account that can sign into the Admin panel.
-        if (studentAuth.currentUser?.uid && String(studentAuth.currentUser.email||'').toLowerCase() === 'astar22072006@gmail.com') {
+        // Refresh the secondary-project ID token before any purchase/coupon read.
+        // This avoids a stale or not-yet-restored token being used by Realtime Database.
+        if (studentAuth.currentUser) {
+            try { await studentAuth.currentUser.getIdToken(true); } catch (tokenErr) {
+                console.warn('Student Purchase Firebase token refresh failed:', tokenErr?.code || tokenErr?.message);
+            }
+        }
+        // Keep the Founder grant synchronized in the SECONDARY project. This is
+        // deliberately limited to the known Founder email; normal Admins must be
+        // explicitly authorized by Founder in diploma-app-9a378.
+        if (studentAuth.currentUser?.uid && String(studentAuth.currentUser.email||'').trim().toLowerCase() === 'astar22072006@gmail.com') {
             try {
                 const accessRef = ref(studentDb, 'adminAccess/' + studentAuth.currentUser.uid);
-                const accessSnap = await get(accessRef);
-                if (!accessSnap.exists()) {
-                    await set(accessRef, { uid: studentAuth.currentUser.uid, email: studentAuth.currentUser.email.toLowerCase(), enabled: true, status: 'active', role: 'founder', updatedAt: Date.now() });
-                }
+                await set(accessRef, { uid: studentAuth.currentUser.uid, email: studentAuth.currentUser.email.toLowerCase(), enabled: true, status: 'active', role: 'founder', updatedAt: Date.now() });
+                await studentAuth.currentUser.getIdToken(true);
             } catch (accessErr) {
                 console.warn('Founder purchase-project access sync skipped:', accessErr?.code || accessErr?.message);
             }
@@ -7341,14 +7349,14 @@ iqEl("iqContent")?.addEventListener("input",()=>{
 /* =====================================================
    PROMOTION MANAGER — FOUNDER ONLY
    RTDB: /promotions/{promotionId}
-   Storage: /promotions/{uid}/{timestamp}_{filename}
+   Image: Cloudinary unsigned image upload; URL saved in Firebase RTDB
 ===================================================== */
-let promoEditingId=null,promoSelectedImage=null,promoCurrentImageUrl="",promoCurrentStoragePath="",promoCourseImageUrl="";
+let promoEditingId=null,promoCurrentImageUrl="",promoCourseImageUrl="";
 const promoEl=id=>document.getElementById(id);
 function promoStatus(message,isError=false){const el=promoEl("promoStatus");if(el){el.textContent=message;el.style.color=isError?"#b91c1c":"#2563eb";}}
 function promoIsFounder(){return !!auth.currentUser&&auth.currentUser.uid===MASTER_ADMIN_UID;}
 function promoUpdatePriceField(){const free=promoEl("promoPriceType")?.value==="free";const wrap=promoEl("promoPriceWrap");if(wrap)wrap.style.display=free?"none":"flex";if(free&&promoEl("promoPrice"))promoEl("promoPrice").value="";}
-function promoImageChanged(event){const file=event.target.files?.[0];if(!file)return;if(!file.type.startsWith("image/")){promoStatus("Please select a valid image file.",true);event.target.value="";return;}if(file.size>8*1024*1024){promoStatus("Banner image 8 MB से कम रखें।",true);event.target.value="";return;}promoSelectedImage=file;const preview=promoEl("promoImagePreview");if(preview){preview.src=URL.createObjectURL(file);preview.style.display="block";}}
+function promoImageUrlChanged(){const input=promoEl("promoImageUrl"),url=String(input?.value||"").trim(),preview=promoEl("promoImagePreview");if(!preview)return;if(!url){if(promoCourseImageUrl&&!promoEditingId){preview.src=promoCourseImageUrl;preview.style.display="block";}else{preview.removeAttribute("src");preview.style.display="none";}return;}try{const u=new URL(url);if(u.protocol!=="https:")throw new Error();preview.src=u.href;preview.style.display="block";preview.onerror=()=>{preview.style.display="none";promoStatus("Image link open नहीं हो रहा। Direct image URL जाँचें।",true);};preview.onload=()=>promoStatus("Image link preview loaded.");}catch(_){preview.style.display="none";promoStatus("Valid HTTPS image URL डालें।",true);}}
 async function promoLoadCourses(){
  const select=promoEl("promoCourse");if(!select||!promoIsFounder())return;
  const previous=select.value;select.innerHTML='<option value="">No course selected</option>';
@@ -7362,27 +7370,25 @@ async function promoLoadCourses(){
 function promoCourseChanged(event){
  const select=promoEl("promoCourse"),op=select?.selectedOptions?.[0],hasCourse=!!select?.value,previousCourseImage=promoCourseImageUrl;
  promoCourseImageUrl=op?.dataset?.thumbnail||"";
- // Custom uploaded artwork takes priority over a course thumbnail.
- if(!promoSelectedImage&&!promoCurrentStoragePath){
-  if(hasCourse)promoCurrentImageUrl=promoCourseImageUrl;
-  else if(previousCourseImage&&promoCurrentImageUrl===previousCourseImage)promoCurrentImageUrl="";
- }
+ // A manually entered image URL takes priority; otherwise use the course thumbnail.
+ const manualUrl=String(promoEl("promoImageUrl")?.value||"").trim();
+ if(!manualUrl){if(hasCourse)promoCurrentImageUrl=promoCourseImageUrl;else if(previousCourseImage&&promoCurrentImageUrl===previousCourseImage)promoCurrentImageUrl="";}
  const preview=promoEl("promoImagePreview");
  if(preview){
-  const imageToShow=promoSelectedImage?preview.src:(promoCurrentImageUrl||promoCourseImageUrl);
+  const imageToShow=manualUrl||promoCurrentImageUrl||promoCourseImageUrl;
   if(imageToShow){preview.src=imageToShow;preview.style.display="block";}
   else{preview.removeAttribute("src");preview.style.display="none";}
  }
- if(hasCourse&&!promoCourseImageUrl&&!promoSelectedImage&&!promoCurrentImageUrl)promoStatus("Selected course thumbnail nahi mili. Promotion image upload karein.",true);
+ if(hasCourse&&!promoCourseImageUrl&&!manualUrl&&!promoCurrentImageUrl)promoStatus("Selected course thumbnail नहीं मिली। Promotion image URL डालें।",true);
 }
 function promoReset(){
- promoEditingId=null;promoSelectedImage=null;promoCurrentImageUrl="";promoCurrentStoragePath="";promoCourseImageUrl="";
- ["promoTitle","promoPrice","promoLink","promoValidUntil"].forEach(id=>{if(promoEl(id))promoEl(id).value="";});
+ promoEditingId=null;promoCurrentImageUrl="";promoCourseImageUrl="";
+ ["promoTitle","promoPrice","promoLink","promoValidUntil","promoImageUrl","promoImageFile"].forEach(id=>{if(promoEl(id))promoEl(id).value="";});
  if(promoEl("promoPriceType"))promoEl("promoPriceType").value="free";
  if(promoEl("promoButtonType"))promoEl("promoButtonType").value="buy";
  if(promoEl("promoCourse"))promoEl("promoCourse").value="";
  if(promoEl("promoActive"))promoEl("promoActive").checked=true;
- if(promoEl("promoImage"))promoEl("promoImage").value="";
+
  const img=promoEl("promoImagePreview");if(img){img.removeAttribute("src");img.style.display="none";}
  if(promoEl("promoFormHeading"))promoEl("promoFormHeading").textContent="Create Promotion";
  if(promoEl("promoSaveBtn"))promoEl("promoSaveBtn").innerHTML='<i class="fa-solid fa-cloud-arrow-up"></i> Save Promotion';
@@ -7394,40 +7400,45 @@ async function promoSave(){
  const validUntil=validUntilValue?new Date(validUntilValue).getTime():0;
  if(priceType==="money"&&(!Number.isFinite(price)||price<=0)){promoStatus("Paid promotion के लिए सही Price भरें।",true);return;}
  if(link){try{const u=new URL(link);if(u.protocol!=="https:")throw new Error();}catch(_){promoStatus("Valid HTTPS Buy / Explore Link डालें।",true);return;}}
- if(!courseId&&!link){promoStatus("Course select करें या Buy / Explore Link डालें।",true);return;}
+ if(!courseId&&!link){promoStatus("Course select करें या YouTube video/channel ka HTTPS link डालें।",true);return;}
  if(validUntilValue&&(!validUntil||!Number.isFinite(validUntil)||validUntil<=Date.now())){promoStatus("Offer Valid Until future date/time होना चाहिए।",true);return;}
- if(courseId&&!courseThumbnail&&!promoSelectedImage&&!promoCurrentImageUrl){promoStatus("Selected course ki thumbnail Course Catalog mein nahi mili. Promotion image upload karein.",true);return;}
-  if(!promoSelectedImage&&!promoCurrentImageUrl&&!courseThumbnail){promoStatus("Promotion image upload करें या thumbnail वाला course select करें।",true);return;}
- const btn=promoEl("promoSaveBtn");if(btn){btn.disabled=true;btn.textContent="Saving...";}
+ const manualImageUrl=String(promoEl("promoImageUrl")?.value||"").trim();
+ const imageFile=promoEl("promoImageFile")?.files?.[0]||null;
+ let imageUrl=manualImageUrl||promoCurrentImageUrl||courseThumbnail;
+ if(imageFile){
+  if(!/^image\/(png|jpeg|webp|gif)$/i.test(imageFile.type)){promoStatus("केवल JPG, PNG, WEBP या GIF image upload करें।",true);return;}
+  if(imageFile.size>10*1024*1024){promoStatus("Promotion image अधिकतम 10 MB की हो सकती है।",true);return;}
+ }
+ if(imageUrl){try{const imageURL=new URL(imageUrl);if(imageURL.protocol!=="https:")throw new Error();imageUrl=imageURL.href;}catch(_){promoStatus("Promotion image का valid HTTPS URL डालें।",true);return;}}
+ if(!imageFile&&!imageUrl){promoStatus("Promotion image upload करें, direct HTTPS link डालें या thumbnail वाला course select करें।",true);return;}
+ const btn=promoEl("promoSaveBtn");if(btn){btn.disabled=true;btn.textContent="Preparing upload...";}
  try{
-  let imageUrl=promoSelectedImage?"":(promoCurrentImageUrl||courseThumbnail),storagePath=promoSelectedImage?"":promoCurrentStoragePath;
-  if(promoSelectedImage){
-   const safe=promoSelectedImage.name.replace(/[^a-zA-Z0-9._-]/g,"_");
-   storagePath=`promotions/${auth.currentUser.uid}/${Date.now()}_${safe}`;
-   const fileRef=storageRef(storage,storagePath);
-   await uploadBytes(fileRef,promoSelectedImage,{contentType:promoSelectedImage.type,customMetadata:{uploadedBy:auth.currentUser.uid}});
-   imageUrl=await getDownloadURL(fileRef);
-  }
+  if(imageFile){promoStatus("Cloudinary पर promotion image upload हो रही है...");const uploaded=await uploadToCloudinary(imageFile,p=>{if(btn)btn.textContent=`Uploading image ${p}%...`;});imageUrl=uploaded.secure_url;if(!imageUrl)throw new Error("Cloudinary ने secure image URL नहीं लौटाया।");}
+  const storagePath="";
   const now=Date.now(),promotionId=promoEditingId||push(ref(db,"promotions")).key,oldSnap=promoEditingId?await get(ref(db,"promotions/"+promoEditingId)):null,oldRecord=oldSnap?.val();
   if(promoEditingId&&!oldRecord)throw new Error("Promotion record not found.");
-  const record={id:promotionId,title:promotionTitle,eventName,imageUrl,storagePath,priceType,price:priceType==="money"?price:0,priceLabel:priceType==="free"?"Free":"₹"+price,buttonType,buttonLabel:buttonType==="buy"?"Buy Now":"Explore Now",actionTarget:courseId?(buttonType==="buy"?"course_payment":"course_explore"):"external_link",link,courseId,courseTitle,validUntil:validUntil||0,validUntilISO:validUntil?new Date(validUntil).toISOString():"",active,status:active?"published":"inactive",createdBy:oldRecord?.createdBy||auth.currentUser.uid,updatedBy:auth.currentUser.uid,createdAt:oldRecord?.createdAt||now,updatedAt:now};
-  // One active promotion globally: commit all status changes atomically at /promotions.
-  const result=await runTransaction(ref(db,"promotions"),current=>{
-   const all=current&&typeof current==="object"?{...current}:{};
-   if(active){Object.keys(all).forEach(id=>{if(id!==promotionId&&all[id]&&typeof all[id]==="object"){all[id]={...all[id],active:false,status:"inactive",updatedAt:now};}});}
-   all[promotionId]=record;
-   return all;
-  });
-  if(!result.committed)throw new Error("Promotion update was not committed. Please try again.");
-  promoSelectedImage=null;promoCurrentImageUrl=imageUrl;promoCurrentStoragePath=storagePath;promoStatus(active?"Promotion publish हो गया। बाकी सभी promotions automatically Inactive कर दिए गए हैं।":"Promotion save हो गया और Inactive रखा गया है।");promoReset();await promoLoadSaved();
+  const record={id:promotionId,title:promotionTitle,eventName,imageUrl,storagePath,priceType,price:priceType==="money"?price:0,priceLabel:priceType==="free"?"Free":"₹"+price,buttonType,buttonLabel:(!courseId&&/((youtube\.com)|(youtu\.be))/i.test(link))?"Watch on YouTube":(buttonType==="buy"?"Buy Now":"Explore Now"),actionTarget:courseId?(buttonType==="buy"?"course_payment":"course_explore"):"external_link",link,courseId,courseTitle,validUntil:validUntil||0,validUntilISO:validUntil?new Date(validUntil).toISOString():"",active,status:active?"published":"inactive",createdBy:oldRecord?.createdBy||auth.currentUser.uid,updatedBy:auth.currentUser.uid,createdAt:oldRecord?.createdAt||now,updatedAt:now};
+  // Save at individual child paths. This works with Firebase rules that grant
+  // access to /promotions/$id but do not grant a root-level transaction.
+  if(active){
+   const existingSnap=await get(ref(db,"promotions"));
+   const existing=existingSnap.val()||{};
+   for(const [otherId,other] of Object.entries(existing)){
+    if(otherId!==promotionId&&other&&typeof other==="object"&&(other.active!==false||other.status!=="inactive")){
+     await update(ref(db,"promotions/"+otherId),{active:false,status:"inactive",updatedAt:now});
+    }
+   }
+  }
+  await set(ref(db,"promotions/"+promotionId),record);
+  promoCurrentImageUrl=imageUrl;promoStatus(active?"Promotion publish हो गया। बाकी सभी promotions automatically Inactive कर दिए गए हैं।":"Promotion save हो गया और Inactive रखा गया है।");promoReset();await promoLoadSaved();
  }catch(e){console.error("Promotion save failed:",e);promoStatus("Save failed: "+(e.message||"Check Firebase Database / Storage Rules."),true);}
  finally{if(btn){btn.disabled=false;btn.innerHTML='<i class="fa-solid fa-cloud-arrow-up"></i> Save Promotion';}}
 }
 async function promoEdit(id){
  if(!promoIsFounder()){showFounderPermissionWarning();return;}
- try{const d=(await get(ref(db,"promotions/"+id))).val();if(!d)return;promoEditingId=id;promoSelectedImage=null;promoCurrentImageUrl=d.imageUrl||d.bannerUrl||"";promoCurrentStoragePath=d.storagePath||"";
+ try{const d=(await get(ref(db,"promotions/"+id))).val();if(!d)return;promoEditingId=id;promoCurrentImageUrl=d.imageUrl||d.bannerUrl||"";
  promoEl("promoTitle").value=d.title||d.eventName||"";
- promoEl("promoPriceType").value=d.priceType||"free";promoEl("promoPrice").value=d.price||"";
+ promoEl("promoImageUrl").value=d.imageUrl||d.bannerUrl||"";promoEl("promoPriceType").value=d.priceType||"free";promoEl("promoPrice").value=d.price||"";
  promoEl("promoButtonType").value=d.buttonType||"buy";promoEl("promoLink").value=d.link||d.url||"";
  promoEl("promoValidUntil").value=d.validUntil?new Date(Number(d.validUntil)).toISOString().slice(0,16):"";
  promoEl("promoActive").checked=d.active!==false&&d.status!=="inactive";
@@ -7439,7 +7450,7 @@ async function promoEdit(id){
 async function promoDelete(id){
  if(!promoIsFounder()){showFounderPermissionWarning();return;}
  if(!confirm("Delete this promotion permanently?"))return;
- try{const snap=await get(ref(db,"promotions/"+id)),d=snap.val();await remove(ref(db,"promotions/"+id));if(d?.storagePath){try{await deleteObject(storageRef(storage,d.storagePath));}catch(e){console.warn("Promotion image cleanup skipped:",e?.message||e);}}if(promoEditingId===id)promoReset();promoStatus("Promotion deleted.");await promoLoadSaved();}
+ try{await remove(ref(db,"promotions/"+id));if(promoEditingId===id)promoReset();promoStatus("Promotion deleted.");await promoLoadSaved();}
  catch(e){promoStatus("Delete failed: "+(e.message||e),true);}
 }
 async function promoLoadSaved(){
@@ -7453,7 +7464,9 @@ async function promoLoadSaved(){
  }catch(e){console.error("Promotion list load failed:",e);box.innerHTML='<div style="color:#b91c1c;padding:14px">Unable to load promotions. Check Firebase Rules for /promotions.</div>';}
 }
 promoEl("promoPriceType")?.addEventListener("change",promoUpdatePriceField);
-promoEl("promoImage")?.addEventListener("change",promoImageChanged);
+promoEl("promoImageUrl")?.addEventListener("input",promoImageUrlChanged);
+promoEl("promoImageUrl")?.addEventListener("change",promoImageUrlChanged);
+promoEl("promoImageFile")?.addEventListener("change",()=>{const f=promoEl("promoImageFile")?.files?.[0];if(!f)return;const preview=promoEl("promoImagePreview");if(preview){preview.src=URL.createObjectURL(f);preview.style.display="block";}promoStatus("Image selected. Save Promotion दबाने पर Cloudinary upload होगी।");});
 promoEl("promoCourse")?.addEventListener("change",e=>{promoCourseChanged(e);if(e.isTrusted&&!promoEditingId&&promoEl("promoButtonType"))promoEl("promoButtonType").value="explore";});
 promoEl("promoSaveBtn")?.addEventListener("click",promoSave);
 promoEl("promoClearBtn")?.addEventListener("click",promoReset);
@@ -7954,7 +7967,20 @@ TS("tsModalCancel")?.addEventListener("click",tsCloseConfirm);TS("tsModalConfirm
     if(ownCouponQr){preview.src=ownCouponQr;preview.hidden=false;}else{preview.removeAttribute("src");preview.hidden=true;}
     status(ownCouponQr?"Your saved QR is ready. Upload a new image to replace it.":"Your personal coupon code is active. Upload your QR image if required.");
   }
-  function listenUsage(){if(usageStop){usageStop();usageStop=null;}if(!studentAuth.currentUser){byId("adminCouponUseList").innerHTML='<div style="grid-column:1/-1;padding:18px;color:#b91c1c;background:#fef2f2;border-radius:12px">Student purchase database is not signed in for this admin account.</div>';return;}usageStop=onValue(ref(studentDb,"utrPurchases"),snap=>{useRows=matchingUsage(collectPurchases(snap));renderUsage();},err=>{console.error("Coupon usage read failed",err);byId("adminCouponUseList").innerHTML='<div style="grid-column:1/-1;padding:18px;color:#b91c1c;background:#fef2f2;border-radius:12px">Could not load coupon uses: Firebase denied reading /utrPurchases. Check the published rules in diploma-app-9a378 and confirm this Admin UID has an active adminAccess record.</div>';});}
+  function listenUsage(){
+    if(usageStop){usageStop();usageStop=null;}
+    const box=byId("adminCouponUseList");
+    const user=studentAuth.currentUser;
+    if(!user){if(box)box.innerHTML='<div style="grid-column:1/-1;padding:18px;color:#b91c1c;background:#fef2f2;border-radius:12px">Student Purchase Firebase login नहीं मिला। Admin Panel से Logout करके उसी Email और Password से दोबारा Login करें।</div>';return;}
+    // Force a fresh secondary-project token, then attach the live listener.
+    Promise.resolve(user.getIdToken(true)).then(()=>{
+      if(studentAuth.currentUser?.uid!==user.uid)throw new Error('Student Purchase Firebase session बदल गया है। दोबारा Login करें।');
+      usageStop=onValue(ref(studentDb,"utrPurchases"),snap=>{useRows=matchingUsage(collectPurchases(snap));renderUsage();},err=>{
+        console.error("Coupon usage read failed",{code:err?.code,message:err?.message,uid:user.uid,email:user.email});
+        if(box)box.innerHTML='<div style="grid-column:1/-1;padding:18px;color:#b91c1c;background:#fef2f2;border-radius:12px"><b>Coupon data Permission Denied</b><br>Student Firebase UID: '+safe(user.uid)+'<br>Email: '+safe(user.email||'not available')+'<br><br>Firebase Console → diploma-app-9a378 → Realtime Database → Rules में /utrPurchases के root पर Admin Read Rule Publish करें। यदि यह Founder account नहीं है, तो इसी Student Firebase UID को /admins/'+safe(user.uid)+' = true या /adminAccess/'+safe(user.uid)+' में enabled:true और status:active के साथ Founder द्वारा authorize करें। फिर Refresh करें।</div>';
+      });
+    }).catch(err=>{console.error('Coupon dashboard auth error',err);if(box)box.innerHTML='<div style="grid-column:1/-1;padding:18px;color:#b91c1c;background:#fef2f2;border-radius:12px">Student Purchase Firebase token/session error: '+safe(err?.message||err)+'. Logout करके दोबारा Login करें।</div>';});
+  }
   window.initAdminCouponDashboard=async function(){if(loading||!auth.currentUser)return;loading=true;try{listenUsage();}catch(err){console.error(err);status("Could not load coupon usage: "+(err.message||err),true);}finally{loading=false;}};
   byId("adminCouponQrFile")?.addEventListener("change",e=>{const f=e.target.files?.[0];if(!f)return;const img=byId("adminCouponQrPreview");img.src=URL.createObjectURL(f);img.hidden=false;status("Image selected. Click Save QR Image to upload it.");});
   byId("adminCouponQrSave")?.addEventListener("click",async()=>{if(!auth.currentUser||founder())return;const file=byId("adminCouponQrFile")?.files?.[0];if(!file&&!ownCouponQr){status("Please select a QR image first.",true);return;}const btn=byId("adminCouponQrSave");btn.disabled=true;try{status("Uploading QR image…");const url=file?await cloudUpload(file):ownCouponQr;await update(ref(db,"adminProfiles/"+auth.currentUser.uid),{couponCode:ownCouponCode,couponQrUrl:url,couponQrImage:url,couponQrUpdatedAt:Date.now()});ownCouponQr=url;await persistOwnCouponRecord();byId("adminCouponQrPreview").src=url;byId("adminCouponQrPreview").hidden=false;byId("adminCouponQrFile").value="";status("Coupon QR saved successfully.");}catch(err){console.error(err);status("QR save failed: "+(err.message||err),true);}finally{btn.disabled=false;}});
@@ -9321,8 +9347,10 @@ const tile=document.getElementById('homeCouponCodesTile');if(tile){tile.setAttri
    if(!purchaseFirebase?.get||!purchaseFirebase?.ref) throw new Error("Firebase reader initialize नहीं हुआ। Page refresh करके दोबारा कोशिश करें।");
 
    const secondaryUser=purchaseAuth.currentUser;
+   // Always use a freshly refreshed token for the separate Student Purchase project.
+   await secondaryUser.getIdToken(true);
    const secondaryUid=String(secondaryUser.uid||"");
-   const secondaryEmail=String(secondaryUser.email||"").toLowerCase();
+   const secondaryEmail=String(secondaryUser.email||"").trim().toLowerCase();
 
    // Check the current secondary-project UID's explicit admin grant before reading
    // the collection. The admin's main-project UID is NOT interchangeable with this UID.

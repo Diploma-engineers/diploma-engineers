@@ -34,14 +34,14 @@ ADMIN_FIREBASE_SERVICE_ACCOUNT_JSON
   Firebase project diplomaengineers-869df का पूरा Service Account JSON.
   यह API courseCatalog पढ़ने के लिए उपयोग करती है।
 
-GOOGLE_DRIVE_SERVICE_ACCOUNT_JSON
-  Google Drive API वाला Service Account JSON. Drive helper DRIVE_SERVICE_ACCOUNT_JSON या GOOGLE_SERVICE_ACCOUNT_JSON भी स्वीकार करता है।
-
-DRIVE_FOLDER_ID                 Google Drive का parent/root folder ID
-DRIVE_ORGANIZE_BY_BRANCH        true (branch/semester/subject/category folders)
+GOOGLE_OAUTH_CLIENT_ID         Google Auth Platform > Clients > Diploma Engineers Web का Client ID
+GOOGLE_OAUTH_CLIENT_SECRET     उसी OAuth Web Client का Client Secret
+GOOGLE_OAUTH_REFRESH_TOKEN     OAuth Playground से बनाया गया Refresh Token; Playground में Use your own OAuth credentials चालू रखें
+DRIVE_FOLDER_ID                Personal Gmail Google Drive के parent/root folder की ID
+DRIVE_ORGANIZE_BY_BRANCH       true (branch/semester/subject/category folders)
 COURSE_VALIDITY_DAYS             210 (optional)
 
-4) Google Cloud Console में Google Drive API Enable करें। DRIVE_FOLDER_ID वाले Drive folder को Google Drive service account की client_email पर Editor permission दें।
+4) Google Cloud Console में Google Drive API Enable करें। OAuth Client में Authorized redirect URI https://developers.google.com/oauthplayground होना चाहिए। OAuth Playground Settings में Use your own OAuth credentials चुनकर इसी Web Client का Client ID और Client Secret लगाएँ। Scope https://www.googleapis.com/auth/drive रखें और Offline access / Consent prompt के साथ Refresh Token बनाएँ। जिस Gmail से Authorize किया है, उसी Gmail के Drive में DRIVE_FOLDER_ID वाला folder होना चाहिए।
 5) Cashfree Dashboard में webhook URL /api/cashfree-webhook register करें और payment success event enable करें।
 6) पहले CASHFREE_ENV=sandbox रखें और sandbox credentials से परीक्षण करें। सभी tests पास होने के बाद ही production credentials और CASHFREE_ENV=production लगाएँ।
 7) Vercel पर Redeploy करें। Runtime Logs में create-order, verify-payment, upload और upload-chunk देखें।
@@ -82,7 +82,9 @@ COMMON ERRORS
 -------------
 - STUDENT_FIREBASE_SERVICE_ACCOUNT_JSON_MISSING: Student Firebase service account env missing.
 - ADMIN_FIREBASE_SERVICE_ACCOUNT_JSON_MISSING: Catalog Firebase service account env missing.
-- GOOGLE_DRIVE_SERVICE_ACCOUNT_JSON missing: Drive service account env missing.
+- DRIVE_OAUTH_CONFIG_MISSING: GOOGLE_OAUTH_CLIENT_ID, GOOGLE_OAUTH_CLIENT_SECRET या GOOGLE_OAUTH_REFRESH_TOKEN में से कोई Vercel Variable missing है।
+- DRIVE_OAUTH_CLIENT_INVALID: Client ID / Client Secret गलत हैं या अलग OAuth Client के हैं।
+- DRIVE_OAUTH_REFRESH_TOKEN_INVALID: Refresh Token expired/revoked है या अलग OAuth Client से बनाया गया था।
 - DRIVE_FOLDER_ID missing: root folder ID env missing.
 - CASHFREE_CREDENTIALS_MISSING: Cashfree App ID/Secret missing.
 - Course price mismatch: Admin catalog price और client display price अलग है या coupon applied है.
@@ -91,3 +93,10 @@ COMMON ERRORS
 SECURITY
 --------
 यह API Firebase ID tokens verify करती है। Cashfree Secret और Google private key server-side ही रहें। Vercel project access सीमित रखें। Production से पहले sandbox test करें।
+
+OAUTH NOTE
+-----------
+- Drive upload अब Personal Gmail OAuth के जरिए होती है; Google Drive Service Account credentials का उपयोग नहीं होता।
+- तीनों GOOGLE_OAUTH_* Variables एक ही OAuth Web Client के होने चाहिए। Refresh Token उसी Client ID/Secret से generate करें।
+- External OAuth app Testing status में होने पर Google Drive scope का Refresh Token सामान्यतः 7 दिन में expire हो सकता है। स्थायी इस्तेमाल के लिए OAuth Consent Screen का Publishing status In production करें; Google verification / unverified-app limits लागू हो सकती हैं।
+- Vercel Environment Variables बदलने के बाद Production deployment को Redeploy करें।

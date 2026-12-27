@@ -6347,6 +6347,9 @@ window.addEventListener('DOMContentLoaded', () => {
     if(msg){msg.textContent="Already Claimed";msg.classList.add("show");clearTimeout(window.__deGiftToastTimer);window.__deGiftToastTimer=setTimeout(()=>msg.classList.remove("show"),2200);}
     else alert("Already Claimed");
   };
+  const deCampusUsedKey=(uid,level)=>`deCampusAdminAccountCreated:${uid}:${level}`;
+  const deCampusUsed=(claim,uid,level)=>!!(claim.adminAccountCreated||claim.campusAdminAccountCreated||claim.adminAccountCreatedAt||claim.campusAdminAccountCreatedAt||localStorage.getItem(deCampusUsedKey(uid,level)));
+  const deCampusAccountButton=(claim,uid,n)=>deCampusUsed(claim,uid,n)?'<div role="status" style="margin-top:12px;padding:13px 15px;border-radius:12px;background:#e6f7f0;color:#08775b;font-weight:700;text-align:center"><i class="fas fa-check-circle"></i> You have already created an account.</div>':'<button type="button" class="de-campus-create-account" onclick="window.openCampusAdminAccountModal('+n+')"><i class="fas fa-user-shield"></i> Create Admin Panel Account</button>';
   window.openDEGiftOrder=async function(level){
     const user=auth.currentUser;if(!user){alert("Order देखने के लिए पहले login करें।");return;}
     const n=Number(level),claimRef=ref(db,`giftClaims/${user.uid}/${n}`),snap=await get(claimRef);
@@ -6375,7 +6378,7 @@ window.addEventListener('DOMContentLoaded', () => {
     document.getElementById("deGiftOrderSummary").innerHTML=`<div class="de-gift-order-summary"><div class="de-gift-art"><i class="fas fa-gift"></i></div><div><strong>${escOrder(giftName)}</strong><small>Order ID: ${escOrder(claim.orderId)}</small><small>Level ${n} · Claimed: ${claim.createdAt?new Date(claim.createdAt).toLocaleString("en-IN"):"—"}</small></div></div>`;
     const details=claim.details||{},detailHtml=Object.entries(details).map(([k,v])=>`<p style="margin:7px 0;color:#475569;font-size:13px"><b>${escOrder(k.replace(/([A-Z])/g," $1"))}:</b> ${escOrder(v)}</p>`).join("");
     const tracking=document.getElementById("deGiftOrderTrackingCard");
-    if(isCampus){tracking.innerHTML=`<h3 class="de-gift-tracking-title">Campus Admin Status</h3>${["verified","approved"].includes(normalized)?'<div class="de-gift-verified"><i class="fas fa-shield-check"></i><span>Verified</span></div>':'<div class="de-gift-verified" style="background:#eff6ff;border-color:#bfdbfe;color:#1d4ed8"><i class="fas fa-clock"></i><span>Verification Pending</span></div>'}${["verified","approved"].includes(normalized)?'<a href="https://chat.whatsapp.com/CeOCNQHgwLDB4wE7DyiY1G" target="_blank" rel="noopener noreferrer" class="de-campus-whatsapp-group"><i class="fab fa-whatsapp"></i> Join Campus Admin WhatsApp Group</a><button type="button" class="de-campus-create-account" onclick="window.openCampusAdminAccountModal('+n+')"><i class="fas fa-user-shield"></i> Create Admin Panel Account</button>':''}`;document.getElementById("deGiftOrderDetailsCard").innerHTML=`<h3 class="de-gift-tracking-title">Campus Admin Form Details</h3>${detailHtml}`;}
+    if(isCampus){tracking.innerHTML=`<h3 class="de-gift-tracking-title">Campus Admin Status</h3>${["verified","approved"].includes(normalized)?'<div class="de-gift-verified"><i class="fas fa-shield-check"></i><span>Verified</span></div>':'<div class="de-gift-verified" style="background:#eff6ff;border-color:#bfdbfe;color:#1d4ed8"><i class="fas fa-clock"></i><span>Verification Pending</span></div>'}${["verified","approved"].includes(normalized)?'<a href="https://chat.whatsapp.com/CeOCNQHgwLDB4wE7DyiY1G" target="_blank" rel="noopener noreferrer" class="de-campus-whatsapp-group"><i class="fab fa-whatsapp"></i> Join Campus Admin WhatsApp Group</a>'+deCampusAccountButton(claim,user.uid,n)+'':''}`;document.getElementById("deGiftOrderDetailsCard").innerHTML=`<h3 class="de-gift-tracking-title">Campus Admin Form Details</h3>${detailHtml}`;}
     else{tracking.innerHTML=`<h3 class="de-gift-tracking-title">Order Tracking</h3><div class="de-gift-order-id-line"><span>Order ID: <b>${escOrder(claim.orderId)}</b></span><button type="button" class="de-copy-order-id" onclick="copyDEGiftOrderId('${escOrder(claim.orderId)}',this)"><i class="fas fa-copy"></i> Copy</button></div>`+stages.map((step,i)=>{const state=i<active?"done":i===active?"active":"upcoming";const stateText=i<active?"Completed":i===active?"In Progress":"Waiting";return `<div class="de-gift-track-step ${state}" aria-label="${step.title}: ${stateText}"><div class="de-gift-track-rail"><span class="de-gift-track-dot"><i class="fas ${i<=active?"fa-check": "fa-minus"}"></i></span></div><div class="de-gift-track-copy"><strong>${step.title}</strong><small>${step.desc}</small><span class="de-gift-track-state">${stateText}</span></div></div>`;}).join("");document.getElementById("deGiftOrderDetailsCard").innerHTML=`<h3 class="de-gift-tracking-title">Delivery Details</h3>${detailHtml||"<p>No delivery details available.</p>"}`;}
     let helpFloat=document.getElementById('deCampusFloatingWhatsAppHelp');if(!helpFloat){helpFloat=document.createElement('a');helpFloat.id='deCampusFloatingWhatsAppHelp';helpFloat.className='de-campus-help-float';helpFloat.href='https://wa.me/9197959810987';helpFloat.target='_blank';helpFloat.rel='noopener noreferrer';helpFloat.setAttribute('aria-label','WhatsApp Help');helpFloat.title='WhatsApp Help';helpFloat.innerHTML='<i class="fab fa-whatsapp"></i>';document.body.appendChild(helpFloat);}helpFloat.style.display='flex';
     page.classList.add("show");document.body.style.overflow="hidden";
@@ -6392,6 +6395,7 @@ window.addEventListener('DOMContentLoaded', () => {
     if(!claimSnap.exists()){alert("Campus Admin claim नहीं मिला।");return;}
     const claim=claimSnap.val()||{},status=String(claim.status||claim.claimStatus||'').toLowerCase();
     if(Number(level)!==1||!(/campus admin/i.test(String(claim.giftName||'')))||!(/verified|approved/.test(status))){alert("Admin Panel account केवल Campus Admin claim verify होने के बाद बनाया जा सकता है।");return;}
+    if(deCampusUsed(claim,user.uid,Number(level))){alert('Account already created.');return;}
     const d=claim.details||{};let modal=document.getElementById('deCampusAdminAccountModal');
     if(!modal){modal=document.createElement('div');modal.id='deCampusAdminAccountModal';modal.className='de-campus-account-overlay';document.body.appendChild(modal);}
     const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -6400,6 +6404,7 @@ window.addEventListener('DOMContentLoaded', () => {
     document.getElementById('deCampusAdminAccountForm').addEventListener('submit',async e=>{
       e.preventDefault();const btn=document.getElementById('deCampusAdminCreateBtn'),msg=document.getElementById('deCampusAdminAccountMessage');
       const email=document.getElementById('deCampusAdminEmail').value.trim().toLowerCase(),password=document.getElementById('deCampusAdminPassword').value;
+      if(deCampusUsed(claim,user.uid,Number(level))){btn.disabled=true;btn.textContent='Account Created';return;}
       if(password.length<8){msg.textContent='Password कम से कम 8 characters का रखें।';return;}
       btn.disabled=true;btn.textContent='Creating Account…';msg.textContent='';
       try{
@@ -6431,6 +6436,12 @@ window.addEventListener('DOMContentLoaded', () => {
           throw new Error(message);
         }
         if(result.success===false||result.ok===false)throw new Error(result.error||'Server ने account creation confirm नहीं किया।');
+        // Remember successful creation for this student claim, regardless of email.
+        localStorage.setItem(deCampusUsedKey(user.uid,Number(level)),'1');
+        claim.adminAccountCreated=true;
+        const accountButton=document.querySelector('#deGiftOrderTrackingCard .de-campus-create-account');
+        if(accountButton){accountButton.outerHTML='<div role="status" style="margin-top:12px;padding:13px 15px;border-radius:12px;background:#e6f7f0;color:#08775b;font-weight:700;text-align:center"><i class="fas fa-check-circle"></i> You have already created an account.</div>';}
+        try{await update(ref(db,`giftClaims/${user.uid}/${Number(level)}`),{adminAccountCreated:true,adminAccountCreatedAt:Date.now()});}catch(e){console.warn('Could not sync account creation flag',e);}
         msg.className='success';
         msg.textContent='Account successfully created! आपका Campus Admin access activate हो गया है। अब Admin Panel में इसी Gmail और बनाए गए password से login करें।';
         btn.textContent='Account Created';btn.disabled=true;
@@ -14110,6 +14121,7 @@ body.de-authenticated #app { display: block !important; visibility: visible !imp
 </div>
 <script type="module" id="dePromotionPopupRuntime">
 import {getApps,initializeApp} from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
+import {getAuth,onAuthStateChanged} from "https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js";
 import {getDatabase,ref,get} from "https://www.gstatic.com/firebasejs/10.8.0/firebase-database.js";
 (async function(){
  const overlay=document.getElementById("dePromotionOverlay");
@@ -14202,7 +14214,7 @@ import {getDatabase,ref,get} from "https://www.gstatic.com/firebasejs/10.8.0/fir
   const sessionKey="de_promo_seen_"+String(p.id);
   if(sessionStorage.getItem(sessionKey))return;
   // Re-check authentication after the delay, in case the student logged out.
-  setTimeout(()=>{if(studentAuth.currentUser&&!sessionStorage.getItem(sessionKey)){sessionStorage.setItem(sessionKey,"1");render(p);}},5000);
+  setTimeout(()=>{if(studentAuth.currentUser&&!sessionStorage.getItem(sessionKey)){sessionStorage.setItem(sessionKey,"1");render(p);}},2000);
  }catch(error){console.warn("Promotion popup could not load:",error?.message||error);}
 })();
 </script>

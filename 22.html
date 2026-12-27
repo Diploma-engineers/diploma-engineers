@@ -3421,7 +3421,7 @@ input{display:none}.file{display:none;margin-top:12px;background:#f1f5f9;border-
  &lt;div class=&quot;drop&quot; id=&quot;drop&quot;&gt;&lt;div style=&quot;font-size:34px&quot;&gt;📄&lt;/div&gt;&lt;strong&gt;अपनी Original PDF अपलोड करें&lt;/strong&gt;&lt;small&gt;यहाँ टैप करके PDF चुनें या फाइल ड्रॉप करें&lt;/small&gt;&lt;/div&gt;
  &lt;input id=&quot;pdf&quot; type=&quot;file&quot; accept=&quot;application/pdf,.pdf&quot;&gt;
  &lt;div class=&quot;file&quot; id=&quot;fileInfo&quot;&gt;&lt;/div&gt;
- &lt;button class=&quot;primary&quot; id=&quot;make&quot; disabled&gt;PDF तैयार करें और Google Drive पर Upload करें&lt;/button&gt;
+ &lt;button type=&quot;button&quot; class=&quot;primary&quot; id=&quot;make&quot; disabled&gt;PDF तैयार करें और Google Drive पर Upload करें&lt;/button&gt;
  &lt;section class=&quot;progress&quot; id=&quot;progress&quot;&gt;
   &lt;div class=&quot;line&quot;&gt;&lt;span id=&quot;state&quot;&gt;तैयारी हो रही है…&lt;/span&gt;&lt;b id=&quot;pct&quot;&gt;0%&lt;/b&gt;&lt;/div&gt;
   &lt;div class=&quot;track&quot;&gt;&lt;div class=&quot;bar&quot; id=&quot;bar&quot;&gt;&lt;/div&gt;&lt;/div&gt;
@@ -3452,10 +3452,16 @@ const IMAGE_URLS = {
  ],
  logo:&quot;https://anubhavfinance.wordpress.com/wp-content/uploads/2026/12/file_000000006f848211bd9b931f0be06ee8.png&quot;
 };
-const $=id=&gt;document.getElementById(id);let chosen=null,outputUrl=null,outputName=&quot;Diploma_Engineers_Final.pdf&quot;,finalPdfBlob=null,studentName=&quot;Student&quot;,studentUid=&quot;&quot;;
-window.addEventListener(&quot;message&quot;,e=&gt;{if(e.data?.type===&quot;DE_EARNING_STUDENT&quot;){studentName=String(e.data.name||&quot;Student&quot;);studentUid=String(e.data.uid||&quot;&quot;);}if(e.data?.type===&quot;DE_EARNING_STATS&quot;)updateDEPdfStats(e.data.stats||{});if(e.data?.type===&quot;DE_EARNING_HISTORY&quot;){dePdfHistory=Array.isArray(e.data.items)?e.data.items:[];}});
+const $=id=&gt;document.getElementById(id);let chosen=null,outputUrl=null,outputName=&quot;Diploma_Engineers_Final.pdf&quot;,finalPdfBlob=null,studentName=&quot;Student&quot;,studentUid=&quot;&quot;,studentToken=&quot;&quot;;
+window.addEventListener(&quot;message&quot;,e=&gt;{if(e.data?.type===&quot;DE_EARNING_STUDENT&quot;){studentName=String(e.data.name||&quot;Student&quot;);studentUid=String(e.data.uid||&quot;&quot;);}if(e.data?.type===&quot;DE_EARNING_STUDENT_TOKEN&quot;){studentToken=String(e.data.token||&quot;&quot;);}if(e.data?.type===&quot;DE_EARNING_STATS&quot;)updateDEPdfStats(e.data.stats||{});if(e.data?.type===&quot;DE_EARNING_HISTORY&quot;){dePdfHistory=Array.isArray(e.data.items)?e.data.items:[];}});
 try{window.parent.postMessage({type:&quot;DE_EARNING_READY&quot;},&quot;*&quot;)}catch(e){}
 function progress(n,s,d){$(&quot;bar&quot;).style.width=n+&quot;%&quot;;$(&quot;pct&quot;).textContent=Math.round(n)+&quot;%&quot;;$(&quot;state&quot;).textContent=s;$(&quot;detail&quot;).textContent=d||&quot;&quot;}
+// Immediate click feedback: this listener is attached before the rest of the uploader initializes.
+$(&quot;make&quot;).addEventListener(&quot;click&quot;,()=>{
+  $(&quot;progress&quot;).style.display=&quot;block&quot;;
+  if(chosen) progress(1,&quot;Upload शुरू हो रहा है…&quot;,&quot;Button click प्राप्त हुआ। PDF processing शुरू की जा रही है।&quot;);
+  else { progress(0,&quot;पहले PDF चुनें&quot;,&quot;Upload शुरू करने से पहले PDF file select करें।&quot;); showUploadStatus(&quot;कृपया पहले PDF फाइल चुनें।&quot;,false); }
+},{capture:true});
 
 let dePdfStats={total:0,pending:0,approved:0,rejected:0};
 let dePdfHistory=[];
@@ -3567,13 +3573,14 @@ function updateYearSemester(){
  const yearEl=$(&quot;year&quot;);
  if(yearEl)yearEl.value=yearBySemester[sem]||&quot;&quot;;
 }
-$(&quot;year&quot;).addEventListener(&quot;change&quot;,updateYearSemester);updateYearSemester();
+$(&quot;year&quot;)?.addEventListener(&quot;change&quot;,updateYearSemester);updateYearSemester();
 function showUploadStatus(msg,ok=false){const el=$(&quot;uploadStatus&quot;);el.style.display=&quot;block&quot;;el.style.background=ok?&quot;#e8f8ee&quot;:&quot;#fff7e9&quot;;el.style.color=ok?&quot;#147a3e&quot;:&quot;#8a5a16&quot;;el.textContent=msg}
 function setUploadProgress(percent,label,detail){
  progress(Math.max(0,Math.min(100,percent)),label,detail);
 }
 async function createDriveSession(blob,storedName,baseName){
- const res=await fetch(&quot;/api/upload&quot;,{method:&quot;POST&quot;,headers:{&quot;Content-Type&quot;:&quot;application/json&quot;},body:JSON.stringify({
+ if(!studentToken)throw new Error(&quot;Student login verification token नहीं मिला। App से logout करके दोबारा login करें।&quot;);
+ const res=await fetch(&quot;/api/upload&quot;,{method:&quot;POST&quot;,headers:{&quot;Content-Type&quot;:&quot;application/json&quot;,&quot;Authorization&quot;:&quot;Bearer &quot;+studentToken},body:JSON.stringify({
   fileName:storedName,size:blob.size,branch:$(&quot;branch&quot;).value,category:$(&quot;category&quot;).value,subject:($(&quot;documentTitle&quot;).value===&quot;__OTHER__&quot;?($(&quot;otherSubjectName&quot;).value||&quot;&quot;).trim():$(&quot;documentTitle&quot;).value),semester:$(&quot;semester&quot;).value,title:baseName
  })});
  let data;try{data=await res.json()}catch(e){throw new Error(&quot;Google Drive server से invalid response मिला (HTTP &quot;+res.status+&quot;)&quot;)}
@@ -3584,7 +3591,7 @@ async function createDriveSession(blob,storedName,baseName){
 function uploadDriveChunk(uploadUrl,blob,start,end){
  return new Promise((resolve,reject)=&gt;{
   const xhr=new XMLHttpRequest();xhr.open(&quot;PUT&quot;,&quot;/api/upload-chunk&quot;,true);
-  xhr.setRequestHeader(&quot;Content-Type&quot;,&quot;application/octet-stream&quot;);
+  xhr.setRequestHeader(&quot;Content-Type&quot;,&quot;application/octet-stream&quot;);if(studentToken)xhr.setRequestHeader(&quot;Authorization&quot;,&quot;Bearer &quot;+studentToken);
   xhr.setRequestHeader(&quot;X-Upload-Url&quot;,uploadUrl);
   xhr.setRequestHeader(&quot;X-Upload-Start&quot;,String(start));
   xhr.setRequestHeader(&quot;X-Upload-End&quot;,String(end));
@@ -3626,15 +3633,17 @@ async function uploadFinalPdfToDrive(blob){
  return {fileName:storedName,driveUrl,fileId};
 }
 $(&quot;make&quot;).onclick=async()=&gt;{
- if(!chosen)return;
- if(!window.PDFLib){alert(&quot;PDF library लोड नहीं हुई। Internet जाँचें और reload करें।&quot;);return}
+ if(!chosen){progress(0,&quot;पहले PDF चुनें&quot;,&quot;Upload शुरू करने से पहले PDF file select करें।&quot;);showUploadStatus(&quot;कृपया पहले PDF फाइल चुनें।&quot;,false);return}
+ if(!studentUid||!studentToken){progress(0,&quot;Login verification बाकी है&quot;,&quot;App का student token नहीं मिला। दोबारा login करके कोशिश करें।&quot;);showUploadStatus(&quot;कृपया App में login करके दोबारा कोशिश करें।&quot;,false);alert(&quot;Student login verification token नहीं मिला। App से logout करके दोबारा login करें।&quot;);return}
+ $(&quot;progress&quot;).style.display=&quot;block&quot;;
+ if(!window.PDFLib){progress(0,&quot;PDF Library लोड नहीं हुई&quot;,&quot;Internet connection जाँचें और page reload करें।&quot;);showUploadStatus(&quot;PDF library लोड नहीं हुई। Internet जाँचें और reload करें।&quot;,false);alert(&quot;PDF library लोड नहीं हुई। Internet जाँचें और reload करें।&quot;);return}
  updateYearSemester();
   const isOtherSubject=$(&quot;documentTitle&quot;).value===&quot;__OTHER__&quot;;
  const selectedSubject=isOtherSubject?($(&quot;otherSubjectName&quot;).value||&quot;&quot;).trim():$(&quot;documentTitle&quot;).value.trim();
- if(!$(&quot;branch&quot;).value||!$(&quot;semester&quot;).value||!$(&quot;category&quot;).value||!selectedSubject){alert(&quot;कृपया Branch, Semester, Subject और Category चुनें। Other चुनने पर Subject Name भी लिखें।&quot;);return}
+ if(!$(&quot;branch&quot;).value||!$(&quot;semester&quot;).value||!$(&quot;category&quot;).value||!selectedSubject){progress(0,&quot;जानकारी अधूरी है&quot;,&quot;Branch, Semester, Subject और Category चुनें।&quot;);showUploadStatus(&quot;कृपया Branch, Semester, Subject और Category चुनें। Other चुनने पर Subject Name भी लिखें।&quot;,false);alert(&quot;कृपया Branch, Semester, Subject और Category चुनें। Other चुनने पर Subject Name भी लिखें।&quot;);return}
  $(&quot;make&quot;).disabled=true;$(&quot;progress&quot;).style.display=&quot;block&quot;;$(&quot;uploadStatus&quot;).style.display=&quot;none&quot;;
  try{
-  progress(2,&quot;Images डाउनलोड हो रही हैं…&quot;,&quot;Cover, 4 ending images और logo लोड किए जा रहे हैं।&quot;);
+  progress(2,&quot;Images डाउनलोड हो रही हैं…&quot;,&quot;Cover, 4 ending images और logo लोड किए जा रहे हैं। यदि यह चरण अटकता है तो Runtime Logs में API से पहले image/network issue जाँचें।&quot;);
   const all=[IMAGE_URLS.cover,...IMAGE_URLS.endings,IMAGE_URLS.logo],labels=[&quot;Cover image&quot;,&quot;Ending image 1&quot;,&quot;Ending image 2&quot;,&quot;Ending image 3&quot;,&quot;Ending image 4&quot;,&quot;Logo&quot;],assets=[];
   for(let i=0;i&lt;all.length;i++){assets.push(await fetchImage(all[i],labels[i]));progress(3+(i+1)/all.length*17,&quot;Images लोड हो रही हैं…&quot;,`${i+1}/6 images loaded`)}
   if(!window.pdfjsLib)throw new Error(&quot;PDF compression library load नहीं हुई। Internet जाँचें और reload करें।&quot;);
@@ -14363,6 +14372,7 @@ function earningMaterialKey(x){
 function sendIdentity(){
   const f=$("deEarningPdfMakerFrame");if(!f?.contentWindow||!uid)return;
   f.contentWindow.postMessage({type:"DE_EARNING_STUDENT",uid,name:profile.name||auth.currentUser?.displayName||"Student"},"*");
+  const activeUser=auth.currentUser;if(activeUser)activeUser.getIdToken().then(token=>{if(f.contentWindow)f.contentWindow.postMessage({type:"DE_EARNING_STUDENT_TOKEN",token},"*");}).catch(err=>console.warn("Earning token refresh failed:",err));
   const ownItems=Object.values(submissions||{});
   const normStatus=deNormalizeSubmission;
   f.contentWindow.postMessage({type:"DE_EARNING_STATS",stats:{

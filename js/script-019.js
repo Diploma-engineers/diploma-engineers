@@ -1,18 +1,9 @@
 
 (function(){
-  function hideLoader(){
-    var loader=document.getElementById('page-loader');
-    if(loader){loader.classList.add('hide');loader.style.pointerEvents='none';}
-    document.body.style.overflow='';
-  }
-  window.addEventListener('load',function(){setTimeout(hideLoader,900);},{once:true});
-  setTimeout(hideLoader,4500);
-  document.addEventListener('DOMContentLoaded',function(){
-    setTimeout(function(){
-      var loader=document.getElementById('page-loader');
-      if(loader && loader.classList.contains('hide'))return;
-      var app=document.getElementById('app'), auth=document.getElementById('authPage');
-      if((app && getComputedStyle(app).display!=='none') || (auth && getComputedStyle(auth).display!=='none')) hideLoader();
-    },1800);
-  });
+ setInterval(function(){
+   var b=document.getElementById('deCRValidityBanner');if(!b||!b.isConnected)return;
+   var state=b.querySelector('.decr-validity-state');if(!state)return;
+   var match=(state.textContent||'').match(/^(\d+) day(s)? remaining$/);
+   if(match&&window.__deCourseValidityExpiry){var left=Math.max(0,Math.ceil((window.__deCourseValidityExpiry-Date.now())/86400000));state.textContent=left?left+' day'+(left===1?'':'s')+' remaining':'EXPIRED';b.classList.toggle('expired',left===0);}
+ },60000);
 })();

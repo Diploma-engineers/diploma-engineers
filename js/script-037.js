@@ -1,86 +1,98 @@
 
-(function(){
- const esc=s=>String(s??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
- const norm=s=>String(s??'').toLowerCase().replace(/&/g,'and').replace(/[^a-z0-9]+/g,' ').trim();
- function getImage(c){return c.thumbnail||c.thumbnailUrl||c.bannerUrl||c.imageUrl||c.coverImage||c.coverUrl||'';}
- function courseBranch(c){return String(c.branch||c.branchName||c.department||c.category||c.courseBranch||'').trim();}
- function courseTitle(c){return String(c.title||c.name||c.courseName||'Course').trim();}
- function matchesBranch(c,studentBranch){
-  const target=norm(studentBranch);if(!target)return false;
-  const values=[c.branch,c.branchName,c.department,c.category,c.courseBranch].map(norm).filter(Boolean);
-  return values.some(v=>v===target||v.includes(target)||target.includes(v));
- }
- function selectCourse(entries,predicate,excludeIds=[]){
-  const matches=entries.filter(([id,c])=>!excludeIds.includes(id)&&c&&typeof c==='object'&&getImage(c)&&predicate(c));
-  matches.sort((a,b)=>courseTitle(a[1]).localeCompare(courseTitle(b[1])));
-  return matches[0]||null;
- }
- function cardHTML(item,rank,label){
-  const [id,c]=item;const img=esc(getImage(c));const title=esc(courseTitle(c));
-  return `<button type="button" class="de-student-choice-card" data-student-choice-course="${esc(id)}" aria-label="Rank ${rank}: ${title}"><span class="de-student-choice-rank rank-${rank}">${rank}</span><img src="${img}" alt="${title}" loading="lazy" draggable="false"></button>`;
- }
- window.renderStudentChoiceCourses=function(){
-  const track=document.getElementById('deStudentChoiceTrack');if(!track)return;
-  const catalog=window.__deAdminCourseCatalog||{};
-  const entries=Object.entries(catalog).filter(([id,c])=>id&&c&&typeof c==='object');
-  const selected=[];
-  // Rank 1: show the First Semester course, regardless of branch.
-  const semesterValue=c=>String(c.semester??c.semesterName??c.sem??c.courseSemester??c.term??'').trim();
-  const hasSemester=(c,n)=>{
-   const rawSemester=semesterValue(c);
-   if(/^\d+$/.test(rawSemester)&&Number(rawSemester)===n)return true;
-   const values=[rawSemester,c.title,c.name,c.courseName,c.description].map(norm).filter(Boolean);
-   const patterns=n===1?/(^|\b)(1|1st|first)(\b|$).*semester|semester.*(^|\b)(1|1st|first)(\b|$)/:
-    n===3?/(^|\b)(3|3rd|third)(\b|$).*semester|semester.*(^|\b)(3|3rd|third)(\b|$)/:'';
-   return !!patterns&&values.some(v=>patterns.test(v));
-  };
-  const firstSemester=selectCourse(entries,c=>hasSemester(c,1));
-  if(firstSemester)selected.push({item:firstSemester,rank:1});
-
-  const studentBranch=String(window.__deStudentBranch||window.currentProfile?.branch||window.currentProfile?.branchName||'').trim();
-  const used=selected.map(x=>x.item[0]);
-  const ownBranch=entries.filter(([id,c])=>!used.includes(id)&&getImage(c)&&matchesBranch(c,studentBranch));
-  ownBranch.sort((a,b)=>courseTitle(a[1]).localeCompare(courseTitle(b[1])));
-
-  // Rank 2: the signed-in student's own branch course.
-  if(ownBranch.length&&selected.length<2){selected.push({item:ownBranch[0],rank:2});used.push(ownBranch[0][0]);}
-
-  // Rank 3: prefer the same branch's 3rd Semester / 3rd Year course.
-  const thirdBranch=entries.filter(([id,c])=>!used.includes(id)&&getImage(c)&&matchesBranch(c,studentBranch)&&(
-   hasSemester(c,3)||Number(c.year??c.courseYear??c.studyYear)===3||/(3rd|third)\s*year/.test(norm([c.title,c.name,c.courseName,c.description,c.year,c.courseYear,c.studyYear].join(' ')))
-  ));
-  thirdBranch.sort((a,b)=>courseTitle(a[1]).localeCompare(courseTitle(b[1])));
-  if(thirdBranch.length&&selected.length<3){selected.push({item:thirdBranch[0],rank:3});used.push(thirdBranch[0][0]);}
-
-  const fallbacks=[
-   {label:'Civil Engineering',test:c=>/(civil)/.test(norm([courseBranch(c),courseTitle(c)].join(' ')))},
-   {label:'Computer Science Engineering',test:c=>/(computer science|computer engineering|\bcse\b|\bcs\b)/.test(norm([courseBranch(c),courseTitle(c)].join(' ')))}
-  ];
-  for(const fallback of fallbacks){
-   if(selected.length>=3)break;
-   const item=selectCourse(entries,fallback.test,used);
-   if(item){selected.push({item,rank:selected.length+1});used.push(item[0]);}
-  }
-  // If fallback branches are unavailable, use any other published course to avoid blank slots.
-  while(selected.length<3){
-   const item=selectCourse(entries,()=>true,used);if(!item)break;
-   selected.push({item,rank:selected.length+1});used.push(item[0]);
-  }
-  if(!selected.length){track.innerHTML='<div class="de-student-choice-loading">Students’ Choice courses will appear here when published courses with thumbnails are available.</div>';return;}
-  track.innerHTML=selected.map(x=>cardHTML(x.item,x.rank)).join('');
-  const windowEl=document.getElementById('deStudentChoiceWindow');
-  if(windowEl&&!windowEl.dataset.dragBound){
-   windowEl.dataset.dragBound='1';let down=false,startX=0,startScroll=0,moved=false;
-   windowEl.addEventListener('pointerdown',e=>{if(e.pointerType==='mouse'&&e.button!==0)return;down=true;moved=false;startX=e.clientX;startScroll=windowEl.scrollLeft;});
-   windowEl.addEventListener('pointermove',e=>{if(!down)return;const dx=e.clientX-startX;if(Math.abs(dx)>5)moved=true;if(moved)windowEl.scrollLeft=startScroll-dx;});
-   const stopDrag=()=>{down=false;};windowEl.addEventListener('pointerup',stopDrag);windowEl.addEventListener('pointercancel',stopDrag);windowEl.addEventListener('pointerleave',stopDrag);
-   windowEl.addEventListener('click',e=>{if(moved){e.preventDefault();e.stopPropagation();moved=false;}},true);
-  }
-  track.querySelectorAll('[data-student-choice-course]').forEach(btn=>btn.addEventListener('click',e=>{
-   e.preventDefault();e.stopPropagation();const id=String(btn.getAttribute('data-student-choice-course')||'');
-   if(id&&typeof window.openFirebaseCourseDetails==='function')window.openFirebaseCourseDetails(id);else if(id)window.__dePendingCourseId=id;
-  }));
+import {getApps,initializeApp} from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
+import {getAuth,onAuthStateChanged} from "https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js";
+import {getDatabase,ref,get} from "https://www.gstatic.com/firebasejs/10.8.0/firebase-database.js";
+(async function(){
+ const overlay=document.getElementById("dePromotionOverlay");
+ const sheet=document.getElementById("dePromotionSheet");
+ if(!overlay||!sheet)return;
+ const $=id=>document.getElementById(id);
+ let countdownTimer=null,activePromotion=null;
+ const close=()=>{
+  overlay.classList.remove("de-promo-visible");overlay.setAttribute("aria-hidden","true");
+  document.body.style.overflow="";
+  if(countdownTimer){clearInterval(countdownTimer);countdownTimer=null;}
+  setTimeout(()=>{if(!overlay.classList.contains("de-promo-visible"))overlay.style.display="none";},260);
  };
- if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',()=>window.renderStudentChoiceCourses(),{once:true});
- else window.renderStudentChoiceCourses();
+ $("dePromotionClose").addEventListener("click",close);
+ overlay.addEventListener("click",e=>{if(e.target===overlay)close();});
+ document.addEventListener("keydown",e=>{if(e.key==="Escape"&&overlay.classList.contains("de-promo-visible"))close();});
+ const safeText=v=>String(v??"").replace(/[<>]/g,"").trim();
+ const showCountdown=until=>{
+  const box=$("dePromotionCountdown");
+  const update=()=>{
+   const remain=Number(until)-Date.now();
+   if(remain<=0){box.textContent="Offer ended";if(countdownTimer)clearInterval(countdownTimer);countdownTimer=null;return;}
+   let s=Math.floor(remain/1000),d=Math.floor(s/86400);s%=86400;
+   const h=Math.floor(s/3600);s%=3600;const m=Math.floor(s/60);s%=60;
+   box.textContent="⏱ Offer ends in "+(d?d+"d ":"")+(h?String(h).padStart(2,"0")+":":"")+String(m).padStart(2,"0")+":"+String(s).padStart(2,"0");
+  };
+  box.style.display="block";update();countdownTimer=setInterval(update,1000);
+ };
+ const performAction=async p=>{
+  const courseId=String(p.courseId||"");
+  const link=String(p.link||p.url||"").trim();
+  const type=String(p.buttonType||"explore").toLowerCase();
+  close();
+  if(courseId){
+   if(type==="buy"){
+    for(let i=0;i<30&&typeof window.openCoursePayment!=="function";i++)await new Promise(r=>setTimeout(r,150));
+    if(typeof window.openCoursePayment==="function"){window.openCoursePayment(courseId);return;}
+   }else{
+    for(let i=0;i<30&&typeof window.openCourseReader!=="function"&&typeof window.openIntegratedCourse!=="function";i++)await new Promise(r=>setTimeout(r,150));
+    if(typeof window.openCourseReader==="function"){window.openCourseReader(courseId);return;}
+    if(typeof window.openIntegratedCourse==="function"){window.openIntegratedCourse(courseId);return;}
+    window.__dePendingCourseId=courseId;window.dispatchEvent(new CustomEvent("de:open-integrated-course",{detail:{courseId}}));return;
+   }
+  }
+  if(link){try{const u=new URL(link);if(u.protocol==="https:")window.open(u.href,"_blank","noopener,noreferrer");}catch(e){console.warn("Invalid promotion URL",e);}}
+ };
+ const render=p=>{
+  activePromotion=p;
+  $("dePromotionTitle").textContent=safeText(p.title||p.eventName||"Special Offer");
+  const image=$("dePromotionImage");
+  image.src=String(p.imageUrl||p.bannerUrl||"");
+  image.alt=safeText(p.title||"Promotion");
+  image.onerror=()=>{close();console.warn("Promotion artwork could not load.");};
+  const price=$("dePromotionPrice");
+  const hasMoney=p.priceType==="money"&&Number(p.price)>0;
+  if(hasMoney){price.textContent="₹"+Number(p.price).toLocaleString("en-IN");price.style.display="block";}
+  else if(p.priceType==="free"){price.textContent="Free";price.style.display="block";}
+  else{price.textContent="";price.style.display="none";}
+  const expiry=Number(p.validUntil||0),count=$("dePromotionCountdown");
+  count.style.display="none";
+  if(countdownTimer){clearInterval(countdownTimer);countdownTimer=null;}
+  if(expiry> Date.now())showCountdown(expiry);
+  const action=$("dePromotionAction");
+  action.textContent=safeText(p.buttonLabel||(p.buttonType==="buy"?"Buy Now":"Explore Now"))||"Explore Now";
+  action.onclick=()=>performAction(p);
+  overlay.style.display="flex";
+  requestAnimationFrame(()=>{overlay.classList.add("de-promo-visible");overlay.setAttribute("aria-hidden","false");});
+  document.body.style.overflow="hidden";
+ };
+ try{
+  // Wait for Student App authentication before loading or showing any promotion.
+  const studentConfig={apiKey:"AIzaSyCxe9H7zSxJQzgM8bN_UAdOnDHr5myH6CQ",authDomain:"diploma-app-9a378.firebaseapp.com",databaseURL:"https://diploma-app-9a378-default-rtdb.firebaseio.com",projectId:"diploma-app-9a378",storageBucket:"diploma-app-9a378.firebasestorage.app",messagingSenderId:"160233059797",appId:"1:160233059797:web:be38130ed64f8bd0afb95c"};
+  const studentApp=getApps().find(a=>a.options?.projectId===studentConfig.projectId)||initializeApp(studentConfig,"dePromotionStudentAuth");
+  const studentAuth=getAuth(studentApp);
+  const signedInUser=await new Promise(resolve=>{
+   let unsubscribe=()=>{};
+   unsubscribe=onAuthStateChanged(studentAuth,user=>{unsubscribe();resolve(user||null);},()=>{unsubscribe();resolve(null);});
+  });
+  if(!signedInUser)return;
+
+  // Promotions are maintained in the separate Admin Promotion Manager database.
+  const promoConfig={apiKey:"AIzaSyAbg1QZPgF7mwaxyin7iglla01eDk_tKo",authDomain:"diplomaengineers-869df.firebaseapp.com",databaseURL:"https://diplomaengineers-869df-default-rtdb.firebaseio.com",projectId:"diplomaengineers-869df",storageBucket:"diplomaengineers-869df.appspot.com",messagingSenderId:"356779436080",appId:"1:356779436080:web:4b28da380e547420d0e5f5"};
+  const promoApp=getApps().find(a=>a.options?.projectId===promoConfig.projectId)||initializeApp(promoConfig,"deStudentPromotions");
+  const db=getDatabase(promoApp);
+  const snap=await get(ref(db,"promotions"));
+  const now=Date.now();
+  const promos=Object.entries(snap.val()||{}).map(([id,p])=>({...p,id:p?.id||id})).filter(p=>p&&typeof p==="object"&&p.active!==false&&p.status!=="inactive"&&(!Number(p.validUntil)||Number(p.validUntil)>now)&&p.imageUrl);
+  promos.sort((a,b)=>Number(b.updatedAt||b.createdAt||0)-Number(a.updatedAt||a.createdAt||0));
+  const p=promos[0];if(!p)return;
+  const sessionKey="de_promo_seen_"+String(p.id);
+  if(sessionStorage.getItem(sessionKey))return;
+  // Re-check authentication after the delay, in case the student logged out.
+  setTimeout(()=>{if(studentAuth.currentUser&&!sessionStorage.getItem(sessionKey)){sessionStorage.setItem(sessionKey,"1");render(p);}},2000);
+ }catch(error){console.warn("Promotion popup could not load:",error?.message||error);}
 })();

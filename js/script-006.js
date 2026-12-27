@@ -1,29 +1,96 @@
 
+/* =========================================================
+   QR PAYMENT MODAL: KEEP USER ON CURRENT COURSE PAGE
+   Opening QR adds a temporary history state. Browser/Android
+   Back closes only the QR card; it does NOT leave the course page.
+========================================================= */
 (function(){
-  function initHomeBannerSlider(){
-    const slider=document.getElementById('homeBannerSlider');
-    const track=document.getElementById('homeBannerTrack');
-    if(!slider||!track||slider.dataset.sliderReady==='1') return;
-    const slides=Array.from(track.querySelectorAll('.banner-slide'));
-    const dots=Array.from(document.querySelectorAll('#homeBannerDots .banner-dot'));
-    if(slides.length<2) return;
-    slider.dataset.sliderReady='1';
-    let index=0, timer=null, startX=0, deltaX=0;
-    function show(next){
-      index=(next+slides.length)%slides.length;
-      track.style.transform='translateX(-'+(index*100)+'%)';
-      dots.forEach((d,i)=>d.classList.toggle('active',i===index));
-    }
-    function start(){stop();timer=setInterval(()=>show(index+1),4000);}
-    function stop(){if(timer){clearInterval(timer);timer=null;}}
-    dots.forEach((dot,i)=>dot.addEventListener('click',()=>{show(i);start();}));
-    slider.addEventListener('mouseenter',stop);
-    slider.addEventListener('mouseleave',start);
-    slider.addEventListener('touchstart',e=>{stop();startX=e.touches[0].clientX;deltaX=0;},{passive:true});
-    slider.addEventListener('touchmove',e=>{deltaX=e.touches[0].clientX-startX;},{passive:true});
-    slider.addEventListener('touchend',()=>{if(Math.abs(deltaX)>45)show(index+(deltaX<0?1:-1));start();},{passive:true});
-    show(0);start();
+  const overlay = document.getElementById('paymentOverlay');
+  if(!overlay) return;
+
+  let paymentHistoryState = false;
+  let previousHistoryState = null;
+  let previousUrl = window.location.href;
+  let closingByBack = false;
+
+  function isOpen(){
+    return overlay.getAttribute('aria-hidden') === 'false' ||
+           getComputedStyle(overlay).display !== 'none';
   }
-  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',initHomeBannerSlider);
-  else initHomeBannerSlider();
+
+  function addPaymentHistory(){
+    if(paymentHistoryState || !isOpen()) return;
+    previousHistoryState = history.state;
+    previousUrl = window.location.href;
+    history.pushState({
+      ...(history.state || {}),
+      __coursePaymentModal: true
+    }, '', window.location.href);
+    paymentHistoryState = true;
+  }
+
+  function removePaymentHistory(){
+    if(!paymentHistoryState) return;
+    paymentHistoryState = false;
+    try{
+      history.replaceState(previousHistoryState, '', previousUrl);
+    }catch(e){}
+    previousHistoryState = null;
+  }
+
+  function closePaymentOnly(){
+    const btn = document.getElementById('paymentClose');
+    if(btn) btn.click();
+    else {
+      overlay.style.display='none';
+      overlay.setAttribute('aria-hidden','true');
+    }
+  }
+
+  /* App's own Back button: QR open = close QR, stay on this page. */
+  const oldGoBack = window.goBack;
+  window.goBack = function(){
+    if(isOpen()){
+      closePaymentOnly();
+      removePaymentHistory();
+      return;
+    }
+    if(typeof oldGoBack === 'function') return oldGoBack.apply(this, arguments);
+  };
+
+  /* Detect the existing payment modal opening without changing the
+     existing Firebase/payment code. */
+  const observer = new MutationObserver(function(){
+    if(isOpen()) addPaymentHistory();
+  });
+  observer.observe(overlay, {attributes:true, attributeFilter:['aria-hidden','style','class']});
+
+  /* Browser / Android system Back while QR is open. */
+  window.addEventListener('popstate', function(e){
+    if(paymentHistoryState){
+      paymentHistoryState = false;
+      closingByBack = true;
+      previousHistoryState = null;
+      if(isOpen()) closePaymentOnly();
+      setTimeout(()=>{ closingByBack=false; },0);
+      e.stopImmediatePropagation();
+    }
+  }, true);
+
+  /* X button / normal close removes only the temporary modal history entry. */
+  const closeBtn = document.getElementById('paymentClose');
+  if(closeBtn){
+    closeBtn.addEventListener('click', function(){
+      if(!closingByBack) removePaymentHistory();
+    }, true);
+  }
+
+  /* If payment is submitted/approved and the app closes the modal itself,
+     remove the temporary history state so Back goes to the real previous page. */
+  const closeObserver = new MutationObserver(function(){
+    if(!isOpen() && paymentHistoryState && !closingByBack){
+      removePaymentHistory();
+    }
+  });
+  closeObserver.observe(overlay, {attributes:true, attributeFilter:['aria-hidden','style','class']});
 })();

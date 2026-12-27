@@ -1,17 +1,12 @@
 
 (function(){
-  function bind(){
-    var sharedBack=document.getElementById('headerBackBtn');
-    if(!sharedBack || sharedBack.dataset.deExploreSharedBack==='1') return;
-    sharedBack.dataset.deExploreSharedBack='1';
-    sharedBack.addEventListener('click',function(e){
-      var detail=document.getElementById('deFirebaseCourseDetail');
-      if(detail && detail.classList.contains('show')){
-        e.preventDefault();e.stopImmediatePropagation();
-        var detailBack=document.getElementById('deFcdBack');
-        if(detailBack) detailBack.click(); else detail.classList.remove('show');
-      }
-    },true);
-  }
-  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',bind,{once:true});else bind();
+  // Route the app's one shared back arrow into Course Content's own back stack.
+  document.addEventListener('click',function(e){
+    var b=e.target.closest('#headerBackBtn');
+    var shell=document.getElementById('deCourseShell');
+    if(!b||!shell||!shell.classList.contains('de-open'))return;
+    e.preventDefault();e.stopPropagation();e.stopImmediatePropagation();
+    if(typeof window.deCRGoBack==='function')window.deCRGoBack();
+    else {var readerBack=document.getElementById('deCRBack');if(readerBack)readerBack.click();}
+  },true);
 })();

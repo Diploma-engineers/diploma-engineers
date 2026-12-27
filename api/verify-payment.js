@@ -1,45 +1,26 @@
-const { getAdmin, cashfreeRequest, requireUser, send } = require('./_shared');
-
-module.exports = async (req, res) => {
-  if (req.method !== 'POST') return send(res, 405, { error: 'Method not allowed' });
-  try {
-    const user = await requireUser(req);
-    const orderId = String(req.body?.orderId || '').trim();
-    if (!/^[A-Za-z0-9_-]{3,45}$/.test(orderId)) return send(res, 400, { error: 'Invalid order ID.' });
-    const db = getAdmin().database();
-    const orderRef = db.ref(`cashfreeOrders/${orderId}`);
-    const snap = await orderRef.get();
-    if (!snap.exists()) return send(res, 404, { error: 'Payment order not found.' });
-    const saved = snap.val() || {};
-    if (saved.uid !== user.uid) return send(res, 403, { error: 'This payment order belongs to another account.' });
-
-    // Always verify with Cashfree server-side. Browser redirect alone is never treated as proof of payment.
-    const cfOrder = await cashfreeRequest(`/orders/${encodeURIComponent(orderId)}`, { method: 'GET' });
-    if (String(cfOrder.order_status || '').toUpperCase() !== 'PAID') {
-      await orderRef.update({ status: String(cfOrder.order_status || 'PENDING'), lastCheckedAt: Date.now() });
-      return send(res, 200, { paid: false, unlocked: false, status: String(cfOrder.order_status || 'PENDING') });
-    }
-    const paidAmount = Number(cfOrder.order_amount);
-    if (!Number.isFinite(paidAmount) || Math.abs(paidAmount - Number(saved.amount)) > 0.009) {
-      await orderRef.update({ status: 'AMOUNT_MISMATCH', lastCheckedAt: Date.now() });
-      return send(res, 409, { error: 'Paid amount does not match the saved order amount. Access was not granted.' });
-    }
-
-    const now = Date.now();
-    const validityDays = 210;
-    const access = {
-      approved: true, verified: true, paid: true, status: 'approved',
-      paymentGateway: 'cashfree', paymentStatus: 'SUCCESS',
-      orderId, courseId: saved.courseId, courseName: saved.courseName,
-      amount: paidAmount, currency: 'INR',
-      uid: user.uid, approvedAt: now, expiresAt: now + validityDays * 86400000,
-      updatedAt: now
-    };
-    await db.ref(`courseAccess/${user.uid}/${saved.courseId}`).set(access);
-    await orderRef.update({ status: 'PAID', paidAt: now, lastCheckedAt: now });
-    return send(res, 200, { paid: true, unlocked: true, courseId: saved.courseId, status: 'PAID', expiresAt: access.expiresAt });
-  } catch (e) {
-    console.error('[Cashfree verify-payment]', e);
-    return send(res, e.status || 500, { error: e.message || 'Unable to verify payment.' });
-  }
+'use strict';
+const { admin, studentApp, verifyStudent } = require('../lib/firebase');
+function send(res,status,body){res.setHeader('Cache-Control','no-store');res.setHeader('Content-Type','application/json; charset=utf-8');return res.status(status).json(body);}
+function config(){const production=String(process.env.CASHFREE_ENV||'sandbox').toLowerCase()==='production';const id=process.env.CASHFREE_APP_ID,secret=process.env.CASHFREE_SECRET_KEY;if(!id||!secret)throw new Error('Cashfree credentials are missing in Vercel.');return{base:production?'https://api.cashfree.com/pg':'https://sandbox.cashfree.com/pg',id,secret};}
+module.exports=async function handler(req,res){
+ if(req.method==='OPTIONS')return res.status(204).end();if(req.method!=='POST')return send(res,405,{success:false,error:'Only POST is allowed.'});
+ try{
+  const user=await verifyStudent(req);const orderId=String(req.body?.orderId||'').trim();if(!orderId)return send(res,400,{success:false,error:'orderId is required.'});
+  const db=admin.database(studentApp());const orderRef=db.ref(`cashfreeOrders/${orderId}`);const snap=await orderRef.get();if(!snap.exists())return send(res,404,{success:false,error:'Payment order not found.'});
+  const record=snap.val()||{};if(record.uid!==user.uid)return send(res,403,{success:false,error:'This payment order belongs to another student.'});
+  const cfg=config();const response=await fetch(`${cfg.base}/orders/${encodeURIComponent(orderId)}`,{headers:{'x-api-version':process.env.CASHFREE_API_VERSION||'2023-08-01','x-client-id':cfg.id,'x-client-secret':cfg.secret}});const cf=await response.json().catch(()=>({}));
+  if(!response.ok)return send(res,502,{success:false,error:cf.message||`Cashfree status check failed (HTTP ${response.status}).`});
+  const status=String(cf.order_status||'').toUpperCase();
+  if(status!=='PAID'){await orderRef.update({status:status==='ACTIVE'?'pending':status.toLowerCase(),cashfreeStatus:status,updatedAt:Date.now()});return send(res,200,{success:true,paid:false,unlocked:false,status:status==='ACTIVE'?'PENDING':status||'PENDING'});}
+  const paidAmount=Number(cf.order_amount);if(!Number.isFinite(paidAmount)||Math.abs(paidAmount-Number(record.amount))>0.009)return send(res,409,{success:false,error:'Cashfree paid amount does not match the saved order amount. Access was not granted.'});
+  const now=Date.now(),validityDays=Number(process.env.COURSE_VALIDITY_DAYS||210),expiresAt=now+validityDays*86400000;
+  const access={uid:user.uid,courseId:record.courseId,courseName:record.courseName||'Course',status:'approved',approved:true,verified:true,paid:true,paymentMethod:'cashfree',paymentProvider:'cashfree',orderId,cfOrderId:cf.cf_order_id||record.cfOrderId||null,amount:paidAmount,currency:'INR',approvedAt:now,createdAt:record.createdAt||now,updatedAt:now,expiresAt,validityDays};
+  await Promise.all([
+   db.ref(`courseAccess/${user.uid}/${record.courseId}`).set(access),
+   orderRef.update({status:'paid',cashfreeStatus:'PAID',paidAt:now,updatedAt:now,cfPaymentId:cf.cf_payment_id||null}),
+   db.ref(`utrPurchases/${user.uid}/${record.courseId}/${orderId}`).update({...access,status:'verified',purchaseId:orderId}),
+   db.ref(`userPurchaseIndex/${user.uid}/${record.courseId}`).set({purchaseId:orderId,updatedAt:now})
+  ]);
+  return send(res,200,{success:true,paid:true,unlocked:true,status:'PAID',courseId:record.courseId,expiresAt});
+ }catch(e){console.error('[Cashfree verify-payment]',e.code||'',e.message||e);return send(res,e.status||500,{success:false,code:e.code||'VERIFY_PAYMENT_FAILED',error:e.message||'Payment verification failed.'});}
 };

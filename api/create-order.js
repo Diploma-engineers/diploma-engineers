@@ -1,62 +1,56 @@
-const { getAdmin, cashfreeConfig, cashfreeRequest, requireUser, send, env } = require('./_shared');
-
-module.exports = async (req, res) => {
-  if (req.method !== 'POST') return send(res, 405, { error: 'Method not allowed' });
+'use strict';
+const { admin, studentApp, catalogApp, verifyStudent } = require('../lib/firebase');
+const APP_BASE_URL = (process.env.APP_BASE_URL || 'https://diplomaengineers.vercel.app').replace(/\/$/, '');
+function send(res, status, body) { res.setHeader('Cache-Control','no-store'); res.setHeader('Content-Type','application/json; charset=utf-8'); return res.status(status).json(body); }
+function cashfreeConfig() {
+  const env = String(process.env.CASHFREE_ENV || 'sandbox').toLowerCase();
+  const production = env === 'production';
+  const id = process.env.CASHFREE_APP_ID, secret = process.env.CASHFREE_SECRET_KEY;
+  if (!id || !secret) { const e = new Error('Cashfree credentials are missing. Add CASHFREE_APP_ID and CASHFREE_SECRET_KEY in Vercel.'); e.code='CASHFREE_CREDENTIALS_MISSING'; throw e; }
+  return { env: production ? 'production' : 'sandbox', url: production ? 'https://api.cashfree.com/pg/orders' : 'https://sandbox.cashfree.com/pg/orders', id, secret };
+}
+function clean(v,n=120){return String(v??'').trim().slice(0,n);}
+function published(c){const s=String(c?.status??c?.publishStatus??'published').toLowerCase();return !['draft','pending','rejected','deleted','unpublished','hidden','disabled','false'].includes(s);}
+module.exports = async function handler(req,res){
+  if(req.method==='OPTIONS') return res.status(204).end();
+  if(req.method!=='POST') return send(res,405,{success:false,error:'Only POST is allowed.'});
   try {
-    const user = await requireUser(req);
-    const { courseId, customer = {}, returnPath = '/' } = req.body || {};
-    const id = String(courseId || '').trim();
-    if (!/^[A-Za-z0-9_-]{1,100}$/.test(id)) return send(res, 400, { error: 'Invalid course ID.' });
-
-    // The canonical course price is read from the Admin course catalog, never trusted from the browser.
-    const catalogBase = env('COURSE_CATALOG_DATABASE_URL', 'https://diplomaengineers-869df-default-rtdb.firebaseio.com').replace(/\/$/, '');
-    const catalogResponse = await fetch(`${catalogBase}/courseCatalog/${encodeURIComponent(id)}.json`);
-    if (!catalogResponse.ok) throw new Error('Could not read the published course catalog.');
-    const course = await catalogResponse.json();
-    if (!course || typeof course !== 'object' || course.active === false || course.published === false) {
-      return send(res, 404, { error: 'This course is not currently available for purchase.' });
+    const user=await verifyStudent(req); const uid=user.uid; const body=req.body||{};
+    const courseId=clean(body.courseId,180); if(!courseId) return send(res,400,{success:false,error:'Course ID is required.'});
+    const cdb=admin.database(catalogApp());
+    const snap=await cdb.ref(`courseCatalog/${courseId}`).get();
+    if(!snap.exists()) return send(res,404,{success:false,error:'Course not found in the published course catalogue.'});
+    const course=snap.val()||{};
+    if(!published(course)) return send(res,409,{success:false,error:'This course is not currently published.'});
+    if(course.freeAccess===true||course.isFree===true||String(course.accessType||'').toLowerCase().includes('free')) return send(res,400,{success:false,error:'This course is free and does not need payment.'});
+    const catalogPrice=Number(course.price??course.amount);
+    if(!Number.isFinite(catalogPrice)||catalogPrice<1) return send(res,400,{success:false,error:'A valid course price is not configured by Admin.'});
+    const amount=Number(body.amount);
+    // Never trust a client-supplied discounted amount. Coupon validation must be implemented
+    // against the actual server-side coupon schema before discounted checkout can be enabled.
+    if(!Number.isFinite(amount)||Math.abs(amount-catalogPrice)>0.009) {
+      return send(res,400,{success:false,error:'Secure checkout price does not match the Admin course price. Please remove the coupon and retry; server-side coupon verification is not configured yet.'});
     }
-    const price = Number(course.price ?? course.amount);
-    if (!Number.isFinite(price) || price < 1) return send(res, 400, { error: 'Course price is not configured correctly. Ask admin to set a price of at least ₹1.' });
-
-    const db = getAdmin().database();
-    const existing = await db.ref(`courseAccess/${user.uid}/${id}`).get();
-    if (existing.exists()) {
-      const v = existing.val() || {};
-      const exp = Number(v.expiresAt || 0);
-      if ((v.approved === true || v.verified === true || v.status === 'approved') && (!exp || exp > Date.now()))
-        return send(res, 409, { error: 'You already have access to this course.', alreadyUnlocked: true });
-    }
-
-    const orderId = `de_${Date.now()}_${user.uid.slice(0, 8)}_${Math.random().toString(36).slice(2, 8)}`.replace(/[^A-Za-z0-9_-]/g, '').slice(0, 45);
-    const origin = `${req.headers['x-forwarded-proto'] || 'https'}://${req.headers['x-forwarded-host'] || req.headers.host}`;
-    const safePath = (typeof returnPath === 'string' && returnPath.startsWith('/') && !returnPath.startsWith('//') && !returnPath.includes('\\\\')) ? returnPath.split('?')[0].split('#')[0] : '/';
-    const profile = user.name || customer.name || 'Diploma Student';
-    const phone = String(customer.phone || user.phone_number || '').replace(/\D/g, '').slice(-10);
-    const phoneValue = phone.length === 10 ? phone : '9999999999';
-    const cfOrder = await cashfreeRequest('/orders', {
-      method: 'POST',
-      body: JSON.stringify({
-        order_id: orderId, order_amount: Number(price.toFixed(2)), order_currency: 'INR',
-        customer_details: {
-          customer_id: user.uid.slice(0, 50), customer_name: String(profile).slice(0, 100),
-          customer_email: String(customer.email || user.email || 'student@example.com').slice(0, 100),
-          customer_phone: phoneValue
-        },
-        order_note: `Diploma Engineers course ${id}`,
-        order_meta: { return_url: `${origin}${safePath}?order_id=${encodeURIComponent(orderId)}` },
-        order_tags: { course_id: id, firebase_uid: user.uid.slice(0, 50) }
-      })
-    });
-    await db.ref(`cashfreeOrders/${orderId}`).set({
-      orderId, uid: user.uid, courseId: id, courseName: String(course.title || course.name || course.courseName || id).slice(0, 180),
-      amount: Number(price.toFixed(2)), currency: 'INR', status: 'CREATED',
-      createdAt: Date.now(), cashfreeOrderId: String(cfOrder.cf_order_id || '')
-    });
-    const config = cashfreeConfig();
-    return send(res, 200, { order_id: orderId, payment_session_id: cfOrder.payment_session_id, environment: config.mode });
-  } catch (e) {
-    console.error('[Cashfree create-order]', e);
-    return send(res, e.status || 500, { error: e.message || 'Unable to create payment order.' });
-  }
+    const customer=body.customer||{};
+    const name=clean(customer.name||user.name||'Student',100);
+    const email=clean(customer.email||user.email,150).toLowerCase();
+    const phone=String(customer.phone||'').replace(/\D/g,'').slice(-10);
+    if(!email||!/^\S+@\S+\.\S+$/.test(email)) return send(res,400,{success:false,error:'A valid student email is required in the profile.'});
+    if(phone.length!==10) return send(res,400,{success:false,error:'Please add a valid 10-digit mobile number to your profile before paying.'});
+    const cfg=cashfreeConfig();
+    const orderId=`de_${uid.slice(0,8)}_${Date.now()}_${Math.random().toString(36).slice(2,8)}`.slice(0,45);
+    const payload={order_id:orderId,order_amount:Number(catalogPrice.toFixed(2)),order_currency:'INR',customer_details:{customer_id:uid.slice(0,50),customer_name:name,customer_email:email,customer_phone:phone},order_meta:{return_url:`${APP_BASE_URL}/?order_id={order_id}`,notify_url:process.env.CASHFREE_WEBHOOK_URL||undefined},order_note:`Diploma Engineers course: ${clean(course.title||course.name||course.courseName||courseId,180)}`,order_tags:{uid:uid.slice(0,50),courseId:courseId.slice(0,50)}};
+    Object.keys(payload.order_meta).forEach(k=>payload.order_meta[k]===undefined&&delete payload.order_meta[k]);
+    const cf=await fetch(cfg.url,{method:'POST',headers:{'Content-Type':'application/json','x-api-version':process.env.CASHFREE_API_VERSION||'2023-08-01','x-client-id':cfg.id,'x-client-secret':cfg.secret,'x-request-id':orderId},body:JSON.stringify(payload)});
+    const result=await cf.json().catch(()=>({}));
+    if(!cf.ok||!result.payment_session_id) { console.error('[Cashfree create order]',cf.status,result); return send(res,502,{success:false,error:result.message||result.type||`Cashfree order creation failed (HTTP ${cf.status}).`}); }
+    const db=admin.database(studentApp()); const now=Date.now();
+    const record={orderId,uid,courseId,courseName:clean(course.title||course.name||course.courseName||'Course',180),amount:Number(catalogPrice.toFixed(2)),currency:'INR',status:'pending',environment:cfg.env,cfOrderId:result.cf_order_id||null,createdAt:now,updatedAt:now};
+    await Promise.all([
+      db.ref(`cashfreeOrders/${orderId}`).set(record),
+      db.ref(`utrPurchases/${uid}/${courseId}/${orderId}`).set({...record,purchaseId:orderId,paymentMethod:'cashfree'}),
+      db.ref(`userPurchaseIndex/${uid}/${courseId}`).set({purchaseId:orderId,updatedAt:now})
+    ]);
+    return send(res,200,{success:true,order_id:result.order_id||orderId,payment_session_id:result.payment_session_id,environment:cfg.env});
+  } catch(e) { console.error('[Cashfree create-order]',e.code||'',e.message||e); return send(res,e.status||500,{success:false,code:e.code||'CREATE_ORDER_FAILED',error:e.message||'Could not create Cashfree order.'}); }
 };

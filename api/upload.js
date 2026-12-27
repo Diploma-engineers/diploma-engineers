@@ -1,6 +1,7 @@
 'use strict';
 
 const { createResumableSession } = require('../lib/drive');
+const { verifyStudent } = require('../lib/firebase');
 
 const MAX_FILE_SIZE = 5 * 1024 * 1024 * 1024;
 const ALLOWED_ORIGINS = new Set([
@@ -41,6 +42,7 @@ module.exports = async function handler(req, res) {
   if (req.method !== 'POST') return send(res, 405, { success: false, message: 'Only POST method is allowed.' });
 
   try {
+    await verifyStudent(req);
     const body = req.body || {};
     const fileName = text(body.fileName, 180);
     const size = Number(body.size);
@@ -63,6 +65,6 @@ module.exports = async function handler(req, res) {
     return send(res, 200, { success: true, uploadUrl, chunkSize: 3 * 1024 * 1024, message: 'Google Drive upload session created.' });
   } catch (error) {
     console.error('[Earning upload session]', error.code || '', error.message || error);
-    return send(res, 500, { success: false, code: error.code || 'UPLOAD_SESSION_FAILED', message: error.message || 'Could not create Google Drive upload session.' });
+    return send(res, error.status || 500, { success: false, code: error.code || 'UPLOAD_SESSION_FAILED', message: error.message || 'Could not create Google Drive upload session.' });
   }
 };

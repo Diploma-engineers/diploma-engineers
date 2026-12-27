@@ -1,6 +1,7 @@
 'use strict';
 
-const { isValidUploadUrl, getFileDetails, readGoogleError } = require('../lib/drive');
+const { isValidUploadUrl, getFileDetails, readGoogleError, driveFetch } = require('../lib/drive');
+const { verifyStudent } = require('../lib/firebase');
 
 const MAX_CHUNK_SIZE = 8 * 1024 * 1024;
 const ALLOWED_ORIGINS = new Set([
@@ -55,6 +56,7 @@ module.exports = async function handler(req, res) {
   if (req.method !== 'PUT') return send(res, 405, { success: false, message: 'Only PUT method is allowed.' });
 
   try {
+    await verifyStudent(req);
     const uploadUrl = String(req.headers['x-upload-url'] || '');
     const start = Number(req.headers['x-upload-start']);
     const end = Number(req.headers['x-upload-end']);
@@ -72,9 +74,8 @@ module.exports = async function handler(req, res) {
       return send(res, 400, { success: false, message: `Chunk length mismatch. Expected ${expectedLength} bytes, received ${chunk.length}.` });
     }
 
-    const token = await require('../lib/drive').driveFetch;
-    // Use the shared Google-authenticated fetch helper to proxy the bytes to Drive.
-    const response = await token(uploadUrl, {
+    // Proxy each authenticated chunk through the server; Google credentials never reach the browser.
+    const response = await driveFetch(uploadUrl, {
       method: 'PUT',
       headers: {
         'Content-Type': 'application/pdf',
@@ -103,7 +104,7 @@ module.exports = async function handler(req, res) {
     return send(res, status, { success: false, message });
   } catch (error) {
     console.error('[Earning upload chunk]', error.code || '', error.message || error);
-    return send(res, 500, { success: false, code: error.code || 'UPLOAD_CHUNK_FAILED', message: error.message || 'Google Drive chunk upload failed.' });
+    return send(res, error.status || 500, { success: false, code: error.code || 'UPLOAD_CHUNK_FAILED', message: error.message || 'Google Drive chunk upload failed.' });
   }
 };
 

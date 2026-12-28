@@ -5684,7 +5684,9 @@ function flatten(snapshot){
   for(const [topKey,topValue] of Object.entries(rootValue)){
     if(!topValue || typeof topValue!=="object") continue;
     if(typeof topValue.uid==="string" && (topValue.courseId || topValue.purchaseId || topValue.utr)){
-      out.push({...topValue,uid:topValue.uid,courseId:topValue.courseId||"",purchaseKey:topValue.purchaseId||topKey,_flatPurchase:true});
+      // The Firebase child key (topKey) is the authoritative record path.
+      // purchaseId is business data and may not match the actual child key.
+      out.push({...topValue,uid:topValue.uid,courseId:topValue.courseId||"",purchaseKey:topKey,_flatPurchase:true});
       continue;
     }
     const uid=topKey;
@@ -5896,26 +5898,58 @@ async function manageApprovedCourseAccess(action,uid,courseId,key,button){
 
 async function reject(uid,courseId,key,button){
   if(!isCourseAllowed()) { alert("Course Approval Admin is restricted to the authorized account."); denyCourseAccess(); return; }
-  if(!uid||!courseId||!key) return;
+  if(!uid||!courseId||!key) { alert("Reject failed: purchase UID, course ID or record key is missing."); return; }
+  if(!studentAuth?.currentUser) {
+    alert("Reject failed: Purchase Firebase login is missing. Please logout and login again so the Founder account is signed in to diploma-app-9a378 too.");
+    return;
+  }
   if(!confirm("Reject this UTR/payment request?")) return;
 
   const oldText=button.innerHTML;
   button.disabled=true;
   button.innerHTML='<i class="fa-solid fa-spinner fa-spin"></i> Rejecting...';
+  const studentUser=studentAuth.currentUser;
+  const purchaseRef=purchaseRefFor(uid,courseId,key);
+  const purchasePath=String(key).startsWith("flat:")
+    ? "utrPurchases/"+String(key).slice(5)
+    : `utrPurchases/${uid}/${courseId}/${key}`;
 
   try{
-    await update(
-      purchaseRefFor(uid,courseId,key),
-      {
-        status:"rejected",
-        verified:false,
-        rejectedAt:Date.now(),
-        rejectedBy:(auth.currentUser?.email||courseAuth.currentUser?.email||"admin")
-      }
-    );
-    alert("Request rejected.");
+    // Force a fresh ID token from the purchase-project Auth session before writing.
+    await studentUser.getIdToken(true);
+    const before=await get(purchaseRef);
+    if(!before.exists()) throw new Error("Purchase request not found at /"+purchasePath+". The record key/path does not match the database.");
+    const existing=before.val()||{};
+    if(existing.uid && String(existing.uid)!==String(uid)) throw new Error("Purchase record UID mismatch. Refusing to reject a different student's record.");
+
+    const rejectedAt=Date.now();
+    await update(purchaseRef,{
+      status:"rejected",
+      verified:false,
+      rejectedAt,
+      rejectedBy:studentUser.email||"founder"
+    });
+
+    const after=await get(purchaseRef);
+    const saved=after.val()||{};
+    if(!after.exists() || String(saved.status||"").toLowerCase()!=="rejected" || saved.verified===true){
+      throw new Error("Firebase write completed but read-back verification failed at /"+purchasePath+".");
+    }
+    alert("Request rejected successfully.");
+    const fresh=await get(ref(studentDb,"utrPurchases"));
+    rows=flatten(fresh);
+    renderCourseAdmin();
   }catch(e){
-    alert("Reject failed: " + e.message);
+    console.error("UTR reject failed",{
+      code:e?.code||"",message:e?.message||String(e),
+      project:"diploma-app-9a378",studentUid:studentUser.uid,
+      studentEmail:studentUser.email||"",purchasePath
+    });
+    const raw=String(e?.message||e||"Unknown Firebase error");
+    const denied=/permission_denied|permission denied|PERMISSION_DENIED/i.test(String(e?.code||"")+" "+raw);
+    alert("Reject failed: "+raw+(denied
+      ? "\n\nPurchase Firebase: diploma-app-9a378\nSigned-in UID: "+studentUser.uid+"\nSigned-in email: "+(studentUser.email||"not available")+"\nRecord path: /"+purchasePath+"\nPlease check that the published Rules allow this exact Founder UID/email to write this path."
+      : ""));
     button.disabled=false;
     button.innerHTML=oldText;
   }

@@ -122,3 +122,15 @@ IMPORTANT: CASHFREE ABANDONED CHECKOUT BEHAVIOUR
 - verify-payment.js and cashfree-webhook.js keep FAILED / USER_DROPPED / ACTIVE status in cashfreeOrders only and remove any matching legacy Cashfree pending row from utrPurchases.
 - Only a confirmed PAID order creates courseAccess and a verified utrPurchases record.
 - Therefore, leaving Cashfree without paying must leave the course locked and the Buy Course button available for retry.
+
+
+FINAL CASHFREE FLOW - NO ADMIN PANEL COURSE APPROVAL
+---------------------------------------------------
+- Cashfree create-order writes only cashfreeOrders/{orderId}; it does not create utrPurchases or userPurchaseIndex.
+- A payment unlocks only when verify-payment.js confirms Cashfree order_status=PAID or the signed Cashfree webhook confirms payment_status=SUCCESS.
+- Successful payment writes courseAccess/{uid}/{courseId} directly with paid/verified/approved fields and expiry. No Admin Panel UTR approval is required.
+- Failed, cancelled, USER_DROPPED, expired, or unpaid checkout never writes courseAccess, so the course stays locked and Buy is available again.
+- api/cleanup-cashfree-pending.js is called by the app after student login to remove old pending Cashfree UTR tracking records created by previous app versions. It leaves non-Cashfree/manual requests untouched.
+- The app reads courseAccess only. It no longer reads utrPurchases or userPurchaseIndex for course unlocking or card status.
+
+Deploy the new api/cleanup-cashfree-pending.js file along with updated create-order.js, verify-payment.js and cashfree-webhook.js.

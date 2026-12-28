@@ -8496,6 +8496,7 @@ const paidCourseIds=[]; // Hardcoded ₹99 courses removed. Firebase catalog cou
 const courseNames={};
 const overlay=document.getElementById('paymentOverlay'),courseEl=document.getElementById('paymentCourseName'),utrEl=document.getElementById('paymentUTR'),submitEl=document.getElementById('paymentSubmit'),statusEl=document.getElementById('paymentStatus');
 let db=null,auth2=null,currentUid=null,currentProfile={},currentCourse=null,accessUnsub=null,homeAccessUnsub=null,appliedCoupon=null,currentPaymentAmount=99,currentOriginalPaymentAmount=99;
+let activeCashfreeOrderId='';let cashfreeReturnCheckInFlight=false;
 const COURSE_PAYMENT_UPI_ID='astar22072006-1@okaxis';
 function courseUpiPaymentUri(amount,courseId){
  const value=Math.max(0,Number(amount)||0).toFixed(2);
@@ -8650,14 +8651,9 @@ return approved&&!courseExpiryInfo(v,courseId).expired;
 
 /* courseAccess is an ADMIN-GRANTED access node. If an entry exists and is not explicitly rejected, treat it as unlocked. */
 const hasCourseAccess=(v,courseId='')=>{
-if(v===null||v===undefined)return false;
-if(isApproved(v,courseId))return true;
-if(typeof v==='object'){
-const status=String(v.status??v.purchaseStatus??v.accessStatus??'').toLowerCase();
-if(['rejected','denied','revoked','blocked','failed','cancelled','canceled'].includes(status))return false;
-return Object.keys(v).length>0&&!courseExpiryInfo(v,courseId).expired;
-}
-return false;
+// A created Cashfree order is not course access. Unlock only after the server
+// writes an explicit approved/verified/paid access record.
+return isApproved(v,courseId);
 };
 // Share approval helpers across the independent Firebase module scripts.
 window.__deCourseGetApprovalRecord=getCourseApprovalRecord;
@@ -9169,6 +9165,7 @@ function getCoursePrice(courseId){
 async function submitPurchase(){
  if(!currentUid||!currentCourse){showStatus('Please sign in to purchase this course.','err');return;}
  const user=auth2?.currentUser;
+ let createdOrderId='';
  if(!user){showStatus('Your login session expired. Please sign in again.','err');return;}
  submitEl.disabled=true;submitEl.innerHTML='<i class="fa-solid fa-spinner fa-spin"></i> Creating secure payment…';showStatus('Connecting to Cashfree…','warn');
  try{
@@ -9192,6 +9189,8 @@ async function submitPurchase(){
    })});
    const order=await orderRes.json().catch(()=>({}));
    if(!orderRes.ok||!order.payment_session_id||!order.order_id)throw new Error(order.error||order.message||'Could not create Cashfree order.');
+   createdOrderId=String(order.order_id);activeCashfreeOrderId=createdOrderId;
+   try{sessionStorage.setItem('de_cashfree_pending_order_id',createdOrderId);}catch(e){}
    // Only display the amount returned by the trusted order API. Never derive
    // a discount or payable amount from browser-side coupon data.
    const serverAmount=Number(order.finalAmount??order.final_amount??order.payableAmount??order.payable_amount??order.amount??order.order_amount);
@@ -9208,11 +9207,12 @@ async function submitPurchase(){
    const isMobileCheckout=/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent)||window.matchMedia?.('(max-width: 767px)').matches;
    // Mobile uses Cashfree's full-page hosted checkout so UPI Intent can hand off to installed UPI apps; desktop keeps the modal/QR flow.
    const checkoutResult=await cashfree.checkout({paymentSessionId:order.payment_session_id,redirectTarget:isMobileCheckout?'_self':'_modal'});
-   if(checkoutResult?.redirect){showStatus('Complete payment in the Cashfree checkout page.','warn');return;}
+   if(checkoutResult?.redirect){showStatus('Cashfree checkout opened. Return to the app after completing or leaving payment.','warn');return;}
    if(checkoutResult?.error){
      const checkoutError=checkoutResult.error;
      const errorText=String(checkoutError.code||'')+' '+String(checkoutError.message||checkoutError.type||'');
      if(/cancel|closed|close|dismiss|abort|user.?drop/i.test(errorText)){
+       if(createdOrderId)await verifyCashfreeReturn(createdOrderId).catch(err=>console.warn('[Cashfree cancel reconciliation]',err));
        showStatus('');
        closePayment();
        submitEl.disabled=false;submitEl.innerHTML='<i class="fa-solid fa-lock"></i> Pay Securely with Cashfree';
@@ -9227,6 +9227,7 @@ async function submitPurchase(){
    submitEl.disabled=false;submitEl.innerHTML='<i class="fa-solid fa-lock"></i> Pay Securely with Cashfree';
  }catch(e){
    console.error('[Cashfree checkout]',e);
+   if(createdOrderId){try{await verifyCashfreeReturn(createdOrderId);}catch(reconcileError){console.warn('[Cashfree failed checkout reconciliation]',reconcileError);}}
    const errorText=String(e?.code||'')+' '+String(e?.message||e||'');
    if(/cancel|closed|close|dismiss|abort|user.?drop/i.test(errorText)){
      showStatus('');closePayment();
@@ -9254,41 +9255,52 @@ document.querySelector('#notesPage .grid-2')?.addEventListener('click',e=>{
 const originalNavigate=window.navigateTo;window.navigateTo=async function(pageId){if(paidCourseIds.includes(pageId)){if(!currentUid){alert('Please login first.');return;}const access=await accessValue(pageId).catch(()=>null);if(isApproved(access))return originalNavigate.apply(this,arguments);return openPayment(pageId);}return originalNavigate.apply(this,arguments);};
 const existingApps=getApps(),existingApp=existingApps[0];if(existingApp){db=getDatabase(existingApp);auth2=getAuth(existingApp);onAuthStateChanged(auth2,user=>{if(user)loadProfile(user);else{currentUid=null;if(homeAccessUnsub){homeAccessUnsub();homeAccessUnsub=null;}restoreHomeUnlockCard();}});}
 async function verifyCashfreeReturn(checkoutOrderId){
- const params=new URLSearchParams(location.search);const orderId=(typeof checkoutOrderId==='string'&&checkoutOrderId)||params.get('order_id');
+ if(cashfreeReturnCheckInFlight)return;
+ const params=new URLSearchParams(location.search);
+ let savedOrderId='';try{savedOrderId=sessionStorage.getItem('de_cashfree_pending_order_id')||'';}catch(e){}
+ const orderId=(typeof checkoutOrderId==='string'&&checkoutOrderId)||params.get('order_id')||savedOrderId;
  if(!orderId)return;
+ cashfreeReturnCheckInFlight=true;
  const cleanUrl=()=>{params.delete('order_id');const q=params.toString();history.replaceState({},'',location.pathname+(q?'?'+q:'')+location.hash);};
+ const clearSavedOrder=()=>{activeCashfreeOrderId='';try{sessionStorage.removeItem('de_cashfree_pending_order_id');}catch(e){}};
  const waitForAuth=async()=>{for(let i=0;i<40&&!auth2?.currentUser;i++)await new Promise(r=>setTimeout(r,250));return auth2?.currentUser||null;};
  try{
-  const user=await waitForAuth();if(!user){showStatus('Payment received? Please sign in again to confirm and unlock your course.','warn');return;}
+  const user=await waitForAuth();if(!user){showStatus('Please sign in again to confirm your payment.','warn');return;}
   const token=await user.getIdToken(true);
   const res=await fetch('/api/verify-payment',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+token},body:JSON.stringify({orderId})});
   const result=await res.json().catch(()=>({}));
   if(!res.ok)throw new Error(result.error||'Payment verification is pending.');
+  const status=String(result.status||'').toUpperCase();
   if(result.paid&&result.unlocked){
     const cid=String(result.courseId||'');
     if(cid){setPaidCardState(cid,'approved');await loadApprovedHomeCourses();window.refreshUploadedCourseCards?.();showVerifyTick();alert('Payment successful! Your course is now unlocked.');}
-  }else if(['FAILED','CANCELLED','CANCELED','USER_DROPPED','EXPIRED','CANCELLED_BY_USER'].includes(String(result.status||'').toUpperCase())){
-    closePayment();
-    alert('Payment failed or was not completed. No course access was granted. You can try again.');
-  }else if(String(result.status||'').toUpperCase()==='PENDING'){
-    closePayment();
+    clearSavedOrder();
+  }else if(['FAILED','CANCELLED','CANCELED','USER_DROPPED','EXPIRED','CANCELLED_BY_USER','TERMINATED'].includes(status)){
+    closePayment();clearSavedOrder();
+    alert('Payment was not completed. No course access was granted. You can try the payment again.');
+  }else if(status==='PENDING'||status==='ACTIVE'||status==='NOT_ATTEMPTED'||status===''){
+    // An order that Cashfree has not marked PAID is not a student purchase.
+    // The backend removes any legacy pending UTR/tracking row and leaves Buy enabled.
+    closePayment();clearSavedOrder();
+  }else{
+    closePayment();clearSavedOrder();
   }
   cleanUrl();
- }catch(e){console.error('[Cashfree return verification]',e);alert('Payment status could not be confirmed yet: '+e.message+'. Please open Courses again or contact support.');}
+ }catch(e){console.error('[Cashfree return verification]',e);alert('Payment status could not be confirmed yet: '+e.message+'. Please try again from Courses.');}
+ finally{cashfreeReturnCheckInFlight=false;}
 }
-if(location.search.includes('order_id=')){setTimeout(verifyCashfreeReturn,800);}
+if(location.search.includes('order_id=') || (()=>{try{return !!sessionStorage.getItem('de_cashfree_pending_order_id');}catch(e){return false;}})()){setTimeout(()=>verifyCashfreeReturn(),800);}
 // Cashfree's mobile hosted checkout can replace this page. When the student
 // returns with the browser Back button, reset the checkout UI and do not show
 // any pending-payment/tracking state. Successful returns are verified above.
 window.addEventListener('pageshow',()=>{
- if(submitEl.disabled){
-  submitEl.disabled=false;
-  submitEl.innerHTML='<i class="fa-solid fa-lock"></i> Pay Securely with Cashfree';
-  if(!new URLSearchParams(location.search).has('order_id')){
-   showStatus('');
-   if(overlay.getAttribute('aria-hidden')==='false')closePayment();
-  }
- }
+ submitEl.disabled=false;
+ submitEl.innerHTML='<i class="fa-solid fa-lock"></i> Pay Securely with Cashfree';
+ const hasReturnOrder=new URLSearchParams(location.search).has('order_id');
+ let saved='';try{saved=sessionStorage.getItem('de_cashfree_pending_order_id')||'';}catch(e){}
+ if(hasReturnOrder||saved){setTimeout(()=>verifyCashfreeReturn(),250);return;}
+ showStatus('');
+ if(overlay.getAttribute('aria-hidden')==='false')closePayment();
 });
 
 

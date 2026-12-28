@@ -1,16 +1,44 @@
 
-/* Embedded from js/admin-script-013.js */
-
 (function(){
- const el=id=>document.getElementById(id); const get=window.__couponFirebase?.get; const ref=window.__couponFirebase?.ref; const db=window.db; const courseDb=window.courseDb; const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
- function show(){if(!window.auth?.currentUser){alert('Please login first.');return;}el('allCouponCodesPage').style.display='block';load();}
- window.openAllCouponCodesPage=show;
- el('allCouponClose')?.addEventListener('click',()=>el('allCouponCodesPage').style.display='none');el('allCouponRefresh')?.addEventListener('click',load);
- async function load(){const codes=el('allCouponCodesList'),students=el('allCouponStudentsList'),count=el('allCouponStudentCount'),status=el('allCouponPageStatus');codes.innerHTML='<p>Loading…</p>';students.innerHTML='<p>Loading…</p>';status.textContent='';
- try{const [profilesSnap,catalogSnap]=await Promise.all([get(ref(window.db,'adminProfiles')),get(ref(window.courseDb,'courseCatalog'))]);const found=new Map();if(profilesSnap.exists())Object.entries(profilesSnap.val()||{}).forEach(([uid,p])=>{if(p&&p.couponCode){const code=String(p.couponCode).trim().toUpperCase();if(code)found.set(code,{code,owner:p.name||p.displayName||p.email||'Admin',source:'Admin coupon'});}});if(catalogSnap.exists()){const walk=(obj,courseName='')=>{if(!obj||typeof obj!=='object')return;if(Array.isArray(obj)){obj.forEach(x=>walk(x,courseName));return;}const code=String(obj.code||obj.couponCode||'').trim().toUpperCase();if(code)found.set(code,{code,owner:obj.ownerName||obj.adminName||courseName||'Course coupon',source:'Course coupon',price:obj.price??obj.newPrice??''});Object.entries(obj).forEach(([k,v])=>{if(v&&typeof v==='object')walk(v, obj.title||obj.courseName||courseName||k);});};walk(catalogSnap.val());}
- const arr=[...found.values()].sort((a,b)=>a.code.localeCompare(b.code));codes.innerHTML=arr.length?arr.map(c=>`<article style="border:1px solid #bfdbfe;border-radius:15px;padding:15px;background:linear-gradient(135deg,#eff6ff,#fff)"><div style="font-size:11px;font-weight:800;color:#64748b">${esc(c.source)}</div><div style="font-size:22px;font-weight:900;letter-spacing:.5px;color:#1d4ed8;margin:7px 0;overflow-wrap:anywhere">${esc(c.code)}</div><div style="font-size:12px;color:#475569">${esc(c.owner)}${c.price!==undefined&&c.price!==''?' • ₹'+esc(c.price):''}</div><button type="button" data-copy-code="${esc(c.code)}" style="margin-top:10px;border:0;border-radius:9px;padding:8px 11px;background:#2563eb;color:#fff;font-weight:700;cursor:pointer">Copy code</button></article>`).join(''):'<p>No coupon codes found in adminProfiles or courseCatalog.</p>';codes.querySelectorAll('[data-copy-code]').forEach(b=>b.addEventListener('click',async()=>{try{await navigator.clipboard.writeText(b.dataset.copyCode);b.textContent='Copied!';}catch(_){status.textContent='Coupon code: '+b.dataset.copyCode;}}));
- }catch(e){codes.innerHTML='<p style="color:#b91c1c">Could not load coupon codes: '+esc(e.message||e)+'</p>';}
- try{if(!window.studentDb||!get||!ref){throw new Error('Firebase reader is not ready. Please refresh after login.');}const snap=await get(ref(window.studentDb,'utrPurchases'));const rows=[];if(snap.exists())Object.entries(snap.val()||{}).forEach(([key,v])=>{if(!v||typeof v!=='object')return;if(v.uid&&(v.courseId||v.purchaseId||v.utr)){rows.push({...v,purchaseKey:v.purchaseId||key});return;}Object.entries(v).forEach(([courseId,sub])=>{if(!sub||typeof sub!=='object')return;Object.entries(sub).forEach(([purchaseKey,d])=>{if(d&&typeof d==='object')rows.push({...d,courseId:d.courseId||courseId,purchaseKey});});});});const used=rows.filter(r=>String(r.couponCode||r.usedCouponCode||r.appliedCouponCode||(typeof r.coupon==='object'?r.coupon?.code:r.coupon)||'').trim()).sort((a,b)=>Number(b.createdAt||b.submittedAt||0)-Number(a.createdAt||a.submittedAt||0));count.textContent=used.length+' student purchase(s) with coupon';students.innerHTML=used.length?used.map(r=>{const name=r.name||r.fullName||r.studentName||'Student',code=r.couponCode||r.usedCouponCode||r.appliedCouponCode||(typeof r.coupon==='object'?r.coupon?.code:r.coupon)||'-';return `<article style="border:1px solid #e2e8f0;border-radius:14px;padding:14px;background:#fff"><b style="display:block;color:#0f172a">${esc(name)}</b><div style="margin-top:5px;color:#64748b;font-size:12px">${esc(r.branch||r.courseBranch||'Branch not set')} • ${esc(r.courseName||r.courseTitle||r.courseId||'Course')}</div><div style="margin-top:8px;color:#1d4ed8;font-weight:900">Coupon: ${esc(code)}</div><div style="margin-top:5px;font-size:12px;color:#475569">Amount: ${r.amount!=null?'₹'+esc(r.amount):'-'} • Status: ${esc(r.status||'pending')}</div><div style="font-size:11px;color:#64748b;margin-top:4px">${esc(r.email||'')} ${esc(r.mobile||r.mobileNumber||'')}</div></article>`;}).join(''):'<p>No student purchase with a coupon code found yet.</p>';}catch(e){count.textContent='Student list unavailable';students.innerHTML='<p style="color:#b91c1c">Could not load student list: '+esc(e.message||e)+'</p><p style="color:#64748b;font-size:12px">Student records are stored in diploma-app-9a378. That project must explicitly allow this read; logging in to diplomaengineers-869df alone cannot grant access to a different Firebase project.</p>';}
- }
+  'use strict';
+  const tabs = ['homePage','notesPage','booksPage','coursePage','feedbackPage'];
+  let startX=0, startY=0, startTime=0, startPage='', tracking=false, suppressClickUntil=0;
+  const ignoreSelector = 'input,textarea,select,button,a,[contenteditable="true"],.bottom-nav,.navbar,.feedback-viewport,.feedback-track,.latest-books-rail,.books-grid,.de-tr-leaderboard-track,.course-grid,.horizontal-scroll,.carousel,.swiper,.no-swipe';
+  function activePage(){const p=document.querySelector('.page.active-page');return p&&tabs.includes(p.id)?p.id:'';}
+  function canSwipeFrom(target){
+    if(!target || !target.closest) return false;
+    if(target.closest(ignoreSelector)) return false;
+    const page=target.closest('.page');
+    return !!(page && page.classList.contains('active-page') && tabs.includes(page.id));
+  }
+  document.addEventListener('touchstart',function(e){
+    if(!e.touches || e.touches.length!==1){tracking=false;return;}
+    const t=e.target;
+    if(!canSwipeFrom(t)){tracking=false;return;}
+    const touch=e.touches[0]; startX=touch.clientX; startY=touch.clientY; startTime=Date.now(); startPage=activePage(); tracking=!!startPage;
+  },{passive:true,capture:true});
+  document.addEventListener('touchmove',function(e){
+    if(!tracking || !e.touches || e.touches.length!==1) return;
+    const touch=e.touches[0];
+    if(Math.abs(touch.clientY-startY)>Math.abs(touch.clientX-startX)*1.15) tracking=false;
+  },{passive:true,capture:true});
+  document.addEventListener('touchend',function(e){
+    if(!tracking){return;} tracking=false;
+    const touch=e.changedTouches&&e.changedTouches[0]; if(!touch) return;
+    const dx=touch.clientX-startX, dy=touch.clientY-startY, dt=Date.now()-startTime;
+    if(Math.abs(dx)<75 || Math.abs(dy)>85 || dt>900 || Math.abs(dx)<Math.abs(dy)*1.25) return;
+    const current=activePage(); if(!current || current!==startPage) return;
+    const index=tabs.indexOf(current); const nextIndex=dx<0?index+1:index-1;
+    if(nextIndex<0 || nextIndex>=tabs.length) return;
+    if(typeof window.navigateTo!=='function') return;
+    suppressClickUntil=Date.now()+500;
+    window.navigateTo(tabs[nextIndex]);
+  },{passive:true,capture:true});
+  // Prevent a swipe ending on a clickable card from accidentally activating that card.
+  document.addEventListener('click',function(e){
+    if(Date.now()<suppressClickUntil){e.preventDefault();e.stopPropagation();e.stopImmediatePropagation();suppressClickUntil=0;}
+  },true);
+  // Add accessible descriptions to the bottom navigation controls.
+  const labels={homePage:'Home',notesPage:'Branch',booksPage:'Books',coursePage:'Courses',feedbackPage:'Feedback'};
+  Object.keys(labels).forEach(id=>{const b=document.getElementById('tab-'+id);if(b)b.setAttribute('aria-label',labels[id]+' tab. Swipe left or right to change tabs.');});
 })();
-

@@ -1,22 +1,53 @@
 
-/* Embedded from js/admin-script-040.js */
-
 (function(){
- const panel=document.getElementById('adminPanel'),btn=document.getElementById('deHomeHamburgerBtn'),menu=document.getElementById('deHomeHamburgerMenu');
- if(!panel||!btn||!menu)return;
- let overlay=document.getElementById('deHomeHamburgerOverlay');
- if(!overlay){overlay=document.createElement('div');overlay.id='deHomeHamburgerOverlay';document.body.appendChild(overlay);}
- if(!menu.querySelector('.de-drawer-logout')){
-  const logout=document.createElement('button');logout.type='button';logout.className='de-drawer-logout';logout.innerHTML='<i class="fa-solid fa-right-from-bracket"></i><span>Logout</span>';menu.appendChild(logout);
-  logout.addEventListener('click',()=>{close();const existing=document.getElementById('logoutBtn')||document.getElementById('homeLogoutBtn')||document.getElementById('topLogoutBtn');if(existing)existing.click();else if(typeof window.logoutAdmin==='function')window.logoutAdmin();else if(typeof window.logout==='function')window.logout();});
+ 'use strict';
+ if(window.__deHeaderBackMenuStateFinalFixV2)return;
+ window.__deHeaderBackMenuStateFinalFixV2=true;
+ function visible(el){
+   if(!el)return false;
+   var cs=window.getComputedStyle(el);
+   return cs.display!=='none'&&cs.visibility!=='hidden'&&el.getClientRects().length>0;
  }
- function isHome(){return panel.classList.contains('de-home-page')||document.getElementById('homeAdminSection')?.classList.contains('active');}
- function open(){if(!isHome())return;menu.classList.add('open');overlay.classList.add('open');btn.setAttribute('aria-expanded','true');document.body.style.overflow='hidden';}
- function close(){menu.classList.remove('open');overlay.classList.remove('open');btn.setAttribute('aria-expanded','false');document.body.style.overflow='';}
- btn.addEventListener('click',function(e){e.preventDefault();e.stopImmediatePropagation();menu.classList.contains('open')?close():open();},true);
- overlay.addEventListener('click',close);
- menu.addEventListener('click',function(e){const item=e.target.closest('[data-de-menu-mode]');if(!item)return;close();},true);
- document.addEventListener('keydown',e=>{if(e.key==='Escape')close();});
- const obs=new MutationObserver(()=>{if(!isHome())close();});obs.observe(panel,{subtree:true,attributes:true,attributeFilter:['class','style','hidden']});
+ function courseOverlayOpen(){
+   var detail=document.getElementById('deFirebaseCourseDetail');
+   if(detail&&detail.classList.contains('show')&&visible(detail))return true;
+   var shell=document.getElementById('deCourseShell');
+   if(shell&&shell.classList.contains('de-open')&&!shell.classList.contains('decr-hidden')&&visible(shell))return true;
+   // Some course launch paths render a dedicated reader/detail layer instead
+   // of changing the underlying .page.active-page.
+   var integrated=document.querySelector('#deIntegratedCourseReader.show, #deIntegratedCourseDetail.show, .de-integrated-course-reader.de-open');
+   return !!(integrated&&visible(integrated));
+ }
+ function sync(){
+   var page=document.querySelector('.page.active-page');
+   var isCourse=courseOverlayOpen();
+   var home=(!page||page.id==='homePage')&&!isCourse;
+   var back=document.getElementById('headerBackBtn');
+   var menu=document.getElementById('menuToggleBtn');
+   if(back){
+     back.style.setProperty('display',home?'none':'flex','important');
+     back.style.setProperty('align-items','center','important');
+     back.style.setProperty('justify-content','center','important');
+     back.setAttribute('aria-label','Go back');back.title='Back';
+     var icon=back.querySelector('i');
+     if(!icon){back.innerHTML='<i class="fas fa-arrow-left" aria-hidden="true"></i>';}
+     else if(!icon.classList.contains('fa-arrow-left')){icon.className='fas fa-arrow-left';}
+   }
+   if(menu)menu.style.setProperty('display',home?'flex':'none','important');
+ }
+ var queued=false;
+ function scheduleSync(){if(queued)return;queued=true;requestAnimationFrame(function(){queued=false;sync();});}
+ sync();
+ // Observe both the main app and overlays because the promotion's Explore
+ // action opens a course layer without always changing the active page.
+ if(window.MutationObserver){
+   new MutationObserver(scheduleSync).observe(document.body,{subtree:true,childList:true,attributes:true,attributeFilter:['class','style','aria-hidden']});
+ }
+ document.addEventListener('click',function(e){
+   if(e.target.closest('#dePromotionAction,[data-admin-course-explore],.admin-course-explore'))setTimeout(scheduleSync,80);
+   else setTimeout(scheduleSync,0);
+ },true);
+ window.addEventListener('pageshow',scheduleSync);
+ window.addEventListener('popstate',scheduleSync);
+ setInterval(scheduleSync,700);
 })();
-

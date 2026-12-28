@@ -1,30 +1,39 @@
 
-/* Embedded from js/admin-script-044.js */
-
-(function(){
- const links=[
-  {key:'help',label:'Help',href:'help-campus-admin.html',icon:'fa-circle-question'},
-  {key:'how-to-use',label:'How to Use',href:'how-to-use.html',icon:'fa-book-open'},
-  {key:'policy',label:'Policy',href:'policy-campus-admin.html',icon:'fa-shield-halved'}
- ];
- function addLinks(){
-  const menu=document.getElementById('deHomeHamburgerMenu');
-  if(!menu)return;
-  const profile=menu.querySelector('button[data-de-menu-mode="profile"]');
-  if(!profile)return;
-  let group=menu.querySelector('#deAdminHelpPolicyLinks');
-  if(!group){group=document.createElement('div');group.id='deAdminHelpPolicyLinks';group.style.cssText='display:flex;flex-direction:column;align-items:stretch;width:100%;min-width:0;flex:0 0 auto;';profile.insertAdjacentElement('afterend',group);}
-  links.forEach(item=>{
-   let a=group.querySelector('[data-de-extra-link="'+item.key+'"]');
-   if(!a){a=document.createElement('a');a.className='de-drawer-extra-link';a.setAttribute('data-de-extra-link',item.key);a.href=item.href;a.innerHTML='<i class="fa-solid '+item.icon+'" aria-hidden="true"></i><span>'+item.label+'</span>';group.appendChild(a);}
-  });
-  // Keep links immediately below My Profile and above Logout, even if the drawer is rebuilt.
-  if(group.previousElementSibling!==profile)profile.insertAdjacentElement('afterend',group);
- }
- if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',addLinks);else addLinks();
- [200,600,1200,2200].forEach(t=>setTimeout(addLinks,t));
- const observer=new MutationObserver(()=>addLinks());
- function watch(){const menu=document.getElementById('deHomeHamburgerMenu');if(menu)observer.observe(menu,{childList:true,subtree:true});}
- if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',watch);else watch();
-})();
-
+window.deShareArticle=async function(article){
+  const title=String(article.title||'Diploma Engineers');
+  const url=String(article.url||location.href);
+  const data={title,text:title,url};
+  if(navigator.share){
+    if(article.image && navigator.canShare){
+      try{
+        const response=await fetch(article.image);
+        if(response.ok){
+          const blob=await response.blob();
+          if(blob.type.startsWith('image/')){
+            const ext=blob.type.includes('png')?'png':blob.type.includes('webp')?'webp':'jpg';
+            const file=new File([blob],'diploma-engineers.'+ext,{type:blob.type});
+            const withImage={...data,files:[file]};
+            if(navigator.canShare(withImage)){
+              await navigator.share(withImage);return;
+            }
+          }
+        }
+      }catch(e){if(e.name==='AbortError')return;}
+    }
+    try{await navigator.share(data);return;}catch(e){if(e.name==='AbortError')return;}
+  }
+  try{await navigator.clipboard.writeText(title+'\\n'+url);alert('Title and link copied.');}
+  catch(e){prompt('Copy title and link:',title+'\\n'+url);}
+};
+document.getElementById('deBlogShareButton')?.addEventListener('click',function(){
+  if(window.__deBlogShare)window.deShareArticle(window.__deBlogShare);
+});
+// Allow the explicit My Profile drawer action through the existing profile guard.
+window.drawerNavigate=function(page){
+  closeAppDrawer();
+  if(page==='profilePage'){
+    window.__deProfileIconRoutePermit=true;
+    try{if(typeof window.navigateTo==='function')window.navigateTo(page,true);}
+    finally{window.__deProfileIconRoutePermit=false;}
+  }else if(typeof window.navigateTo==='function')window.navigateTo(page);
+};

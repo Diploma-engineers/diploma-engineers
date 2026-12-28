@@ -1,23 +1,17 @@
 
-/* Embedded from js/admin-script-029.js */
-
 (function(){
-  function polish(){
-    const note=document.querySelector('#courseBuilder .course-builder-panel label.course-field');
-    const picker=document.getElementById('deExistingCouponPicker');
-    if(picker){
-      const parent=picker.parentElement;
-      if(parent && !parent.querySelector('#deAutoCouponInfo')){
-        const info=document.createElement('div');
-        info.id='deAutoCouponInfo';
-        info.style.cssText='margin:12px 0;padding:12px 14px;border:1px solid #bfdbfe;border-radius:12px;background:#eff6ff;color:#1e40af;font:600 12px Poppins,Arial,sans-serif';
-        info.innerHTML='<i class="fa-solid fa-ticket"></i> All active Admin coupon codes created by Founder are automatically attached to every course. Each code gives a flat ₹30 discount on the course fee.';
-        parent.insertBefore(info,picker);
+  function bind(){
+    var sharedBack=document.getElementById('headerBackBtn');
+    if(!sharedBack || sharedBack.dataset.deExploreSharedBack==='1') return;
+    sharedBack.dataset.deExploreSharedBack='1';
+    sharedBack.addEventListener('click',function(e){
+      var detail=document.getElementById('deFirebaseCourseDetail');
+      if(detail && detail.classList.contains('show')){
+        e.preventDefault();e.stopImmediatePropagation();
+        var detailBack=document.getElementById('deFcdBack');
+        if(detailBack) detailBack.click(); else detail.classList.remove('show');
       }
-    }
-    const add=document.getElementById('addSavedFounderCouponToCourse');if(add)add.style.display='none';
+    },true);
   }
-  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',polish);else polish();
-  new MutationObserver(polish).observe(document.documentElement,{childList:true,subtree:true});
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',bind,{once:true});else bind();
 })();
-

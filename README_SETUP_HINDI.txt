@@ -59,8 +59,8 @@ COUPON CHECKOUT + ABANDONED CHECKOUT BEHAVIOUR
 - Founder/Admin coupon का owner, active state और selected-course restriction जाँची जाती है।
 - Cashfree order में वही server-calculated discounted amount भेजा जाता है। Browser से भेजा amount trusted नहीं है; backend खुद amount पुनः calculate करता है और preview mismatch होने पर order रोक देता है।
 - API response में amount/finalAmount लौटता है ताकि App checkout से पहले वही payable amount दिखा सके।
-- FAILED, USER_DROPPED, CANCELLED और EXPIRED जैसी स्थिति में order तथा UTR purchase status failed update होता है। Course केवल Cashfree PAID की server verification या verified webhook के बाद unlock होता है।
-- App में pending-payment tracking card हटाया गया है। Checkout छोड़ने/Back करने पर app कोई Track Payment card नहीं दिखाता और payment पूरा न होने पर course locked रहता है।
+- FAILED, USER_DROPPED, CANCELLED, ACTIVE या unpaid स्थिति में status केवल cashfreeOrders में रखा जाता है। ऐसे प्रयास के लिए student-facing utrPurchases/userPurchaseIndex नहीं बनते। Course केवल Cashfree PAID की server verification या verified webhook के बाद unlock होता है।
+- App में abandoned checkout लौटने पर session में रखे orderId से server verification दोबारा चलती है। Unpaid/failed result पर checkout बंद होता है, पुराने matching Cashfree pending UTR/index records साफ होते हैं, और Buy Course दोबारा उपलब्ध रहता है।
 
 महत्वपूर्ण: Coupon metadata Admin project `diplomaengineers-869df` के Firebase Realtime Database में सही तरह मौजूद होना चाहिए। Founder/Admin coupon का `/publicAdminCoupons/{CODE}` record active होना चाहिए; Admin coupon के लिए `/adminProfiles/{uid}` में वही current `couponCode` तथा active profile होना चाहिए। Course-specific coupon `/courseCatalog/{courseId}/coupons` या `/courseCoupons/{courseId}/coupons` में उपलब्ध होना चाहिए।
 
@@ -114,3 +114,11 @@ DEPLOY IMPORTANT:
 - Vercel environment variables पहले से मौजूद रहने दें: STUDENT_FIREBASE_SERVICE_ACCOUNT_JSON, ADMIN_FIREBASE_SERVICE_ACCOUNT_JSON, CASHFREE_APP_ID, CASHFREE_SECRET_KEY, CASHFREE_ENV, APP_BASE_URL, CASHFREE_WEBHOOK_URL, CASHFREE_API_VERSION.
 - Deploy के बाद /api/validate-coupon endpoint उपलब्ध होना चाहिए। App page reload/login के बाद coupon Apply test करें।
 - पहले Cashfree Sandbox test करें; real transaction के बिना live success का दावा न करें।
+
+
+IMPORTANT: CASHFREE ABANDONED CHECKOUT BEHAVIOUR
+- create-order.js stores an initiated order only in cashfreeOrders/{orderId}.
+- It does NOT create utrPurchases or userPurchaseIndex for an unpaid attempt.
+- verify-payment.js and cashfree-webhook.js keep FAILED / USER_DROPPED / ACTIVE status in cashfreeOrders only and remove any matching legacy Cashfree pending row from utrPurchases.
+- Only a confirmed PAID order creates courseAccess and a verified utrPurchases record.
+- Therefore, leaving Cashfree without paying must leave the course locked and the Buy Course button available for retry.

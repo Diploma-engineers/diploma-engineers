@@ -89,11 +89,11 @@ module.exports = async function handler(req, res) {
       currency: 'INR', status: 'pending', environment: cfg.env,
       cfOrderId: cashfree.cf_order_id || null, createdAt: now, updatedAt: now
     };
-    await Promise.all([
-      studentDb.ref(`cashfreeOrders/${orderId}`).set(record),
-      studentDb.ref(`utrPurchases/${uid}/${courseId}/${orderId}`).set({ ...record, purchaseId: orderId, paymentMethod: 'cashfree' }),
-      studentDb.ref(`userPurchaseIndex/${uid}/${courseId}`).set({ purchaseId: orderId, updatedAt: now })
-    ]);
+    // An order attempt is not a purchase. Keep it in the private Cashfree order
+    // ledger only. Do not create utrPurchases / userPurchaseIndex entries until
+    // Cashfree confirms PAID; abandoned checkouts must never show as pending
+    // student payment-tracking cards or block a fresh Buy attempt.
+    await studentDb.ref(`cashfreeOrders/${orderId}`).set(record);
     return send(res, 200, {
       success: true,
       order_id: cashfree.order_id || orderId,

@@ -21,10 +21,16 @@ module.exports=async function handler(req,res){
   const order=snap.val()||{};const now=Date.now();
   if(paymentStatus!=='SUCCESS'){
    if(FAILED_STATUSES.has(paymentStatus)){
-    await Promise.all([
-     orderRef.update({status:'failed',cashfreeStatus:paymentStatus,updatedAt:now}),
-     db.ref(`utrPurchases/${order.uid}/${order.courseId}/${orderId}`).update({status:'failed',cashfreeStatus:paymentStatus,updatedAt:now})
-    ]);
+    await orderRef.update({status:'failed',cashfreeStatus:paymentStatus,updatedAt:now});
+    const purchaseRef=db.ref(`utrPurchases/${order.uid}/${order.courseId}/${orderId}`);
+    const purchaseSnap=await purchaseRef.get();
+    if(purchaseSnap.exists()){
+     const purchase=purchaseSnap.val()||{};
+     if(purchase.paymentMethod==='cashfree'||purchase.orderId===orderId||purchase.purchaseId===orderId)await purchaseRef.remove();
+    }
+    const indexRef=db.ref(`userPurchaseIndex/${order.uid}/${order.courseId}`);
+    const indexSnap=await indexRef.get();
+    if(indexSnap.exists()&&String(indexSnap.val()?.purchaseId||'')===orderId)await indexRef.remove();
     return send(res,200,{success:true,updated:true,status:'FAILED'});
    }
    return send(res,200,{success:true,ignored:true,status:paymentStatus||'UNKNOWN'});

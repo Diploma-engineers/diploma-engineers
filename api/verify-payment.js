@@ -16,10 +16,18 @@ module.exports=async function handler(req,res){
    const failed=FAILED_STATUSES.has(status);
    const storedStatus=failed?'failed':(status==='ACTIVE'?'pending':String(status||'PENDING').toLowerCase());
    const now=Date.now();
-   await Promise.all([
-    orderRef.update({status:storedStatus,cashfreeStatus:status||'UNKNOWN',updatedAt:now}),
-    db.ref(`utrPurchases/${user.uid}/${record.courseId}/${orderId}`).update({status:storedStatus,cashfreeStatus:status||'UNKNOWN',updatedAt:now})
-   ]);
+   await orderRef.update({status:storedStatus,cashfreeStatus:status||'UNKNOWN',updatedAt:now});
+   // Remove a legacy student-facing row left by older builds, but only when it
+   // belongs to this exact Cashfree order. Never create a pending/failed UTR row.
+   const purchaseRef=db.ref(`utrPurchases/${user.uid}/${record.courseId}/${orderId}`);
+   const purchaseSnap=await purchaseRef.get();
+   if(purchaseSnap.exists()){
+    const purchase=purchaseSnap.val()||{};
+    if(purchase.paymentMethod==='cashfree'||purchase.orderId===orderId||purchase.purchaseId===orderId)await purchaseRef.remove();
+   }
+   const indexRef=db.ref(`userPurchaseIndex/${user.uid}/${record.courseId}`);
+   const indexSnap=await indexRef.get();
+   if(indexSnap.exists()&&String(indexSnap.val()?.purchaseId||'')===orderId)await indexRef.remove();
    return send(res,200,{success:true,paid:false,unlocked:false,status:failed?'FAILED':(status==='ACTIVE'?'PENDING':status||'PENDING')});
   }
   const paidAmount=Number(cf.order_amount);if(!Number.isFinite(paidAmount)||Math.abs(paidAmount-Number(record.amount))>0.009)return send(res,409,{success:false,error:'Cashfree paid amount does not match the saved order amount. Access was not granted.'});

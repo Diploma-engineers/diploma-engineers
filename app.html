@@ -8900,48 +8900,31 @@ async function findCouponRecord(courseId,code){
  return null;
 }
 async function applyPaymentCoupon(){
- if(!currentCourse || !isFirebaseUploadedCourse(currentCourse)){appliedCoupon=null;setCouponVisibility(currentCourse);return;}
+ // Coupon codes are only staged in the browser. The backend validates the
+ // coupon and calculates the payable amount while creating the Cashfree order.
+ if(!currentCourse || !isFirebaseUploadedCourse(currentCourse)){
+  appliedCoupon=null;setCouponVisibility(currentCourse);return;
+ }
  const input=document.getElementById('paymentCouponCode');
  const btn=document.getElementById('applyCouponBtn');
  const code=String(input?.value||'').trim().toUpperCase();
- if(!currentCourse){couponStatus('Open a course payment card first.','err');return;}
- if(!code){appliedCoupon=null;{const base=(window.__deAdminCourseCatalog||{})[String(currentCourse)]||{};const v=Number(base.price??base.amount??99);currentPaymentAmount=Number.isFinite(v)&&v>=0?v:99;}
-  const p=overlay.querySelector('.payment-price');if(p)p.textContent='₹'+currentPaymentAmount+' INR';
-  refreshCoursePaymentQR();
-  const h=overlay.querySelector('.payment-head h3');if(h)h.textContent='Course Purchase • ₹'+currentPaymentAmount;
-  couponStatus('Coupon removed. Standard course price restored.','info');return;
+ if(!code){
+  appliedCoupon=null;
+  const base=(window.__deAdminCourseCatalog||{})[String(currentCourse)]||{};
+  const raw=Number(base.price??base.amount??99);
+  currentPaymentAmount=Number.isFinite(raw)&&raw>=0?raw:99;
+  const price=overlay.querySelector('.payment-price');if(price)price.textContent='₹'+currentPaymentAmount+' INR';
+  const head=overlay.querySelector('.payment-head h3');if(head)head.textContent='Course Purchase • ₹'+currentPaymentAmount;
+  couponStatus('Coupon removed. The standard course price will be used.','info');
+  return;
  }
- if(btn){btn.disabled=true;btn.textContent='Checking…';}
- appliedCoupon=null;
- const catalogBeforeCheck=(window.__deAdminCourseCatalog||{})[String(currentCourse)]||{};
- currentPaymentAmount=Number(catalogBeforeCheck.price??catalogBeforeCheck.amount??99)||99;
- const priceBeforeCheck=overlay.querySelector('.payment-price');if(priceBeforeCheck)priceBeforeCheck.textContent='₹'+currentPaymentAmount+' INR';
- const headBeforeCheck=overlay.querySelector('.payment-head h3');if(headBeforeCheck)headBeforeCheck.textContent='Course Purchase • ₹'+currentPaymentAmount;
- couponStatus('Checking coupon code…','info');
- try{
-  const record=await findCouponRecord(currentCourse,code);
-  if(!record){appliedCoupon=null;couponStatus('Invalid coupon code. Please check the code and try again.','err');return;}
-  if(record.active===false||record.enabled===false||String(record.status||'').toLowerCase()==='disabled'){
-   appliedCoupon=null;couponStatus('This coupon code is currently inactive.','err');return;
-  }
-  const catalog=(window.__deAdminCourseCatalog||{})[String(currentCourse)]||{};
-  const baseRaw=Number(catalog.price??catalog.amount??99);
-  const basePrice=Number.isFinite(baseRaw)&&baseRaw>=0?baseRaw:99;
-  if(String(record.source||'').toLowerCase()==='admin'){
-   currentPaymentAmount=Math.max(0,basePrice-30);
-  }else{
-   const priceValue=record.price??record.amount??record.payableAmount??record.discountedPrice??record.finalPrice??record.newPrice??record.coursePrice??record.payAmount??record.payable_amount??record.discounted_price;
-   const priceRaw=priceValue===undefined||priceValue===null||priceValue===''?NaN:Number(String(priceValue).replace(/[^0-9.]/g,''));
-   const discountRaw=Number(record.discountAmount??record.discount??record.discount_amount);
-   currentPaymentAmount=Number.isFinite(priceRaw)&&priceRaw>=0?priceRaw:(Number.isFinite(discountRaw)&&discountRaw>=0?Math.max(0,basePrice-discountRaw):basePrice);
-  }
-  appliedCoupon={code,amount:currentPaymentAmount,label:String(record.title||record.name||code),couponOwnerUid:String(record.couponOwnerUid||record.adminUid||record.ownerUid||''),source:String(record.source||'course')};
-  refreshCoursePaymentQR();
-  const p=overlay.querySelector('.payment-price');if(p)p.textContent='₹'+currentPaymentAmount+' INR';
-  const h=overlay.querySelector('.payment-head h3');if(h)h.textContent='Course Purchase • ₹'+currentPaymentAmount;
-  couponStatus((record.source==='admin'?'Admin coupon applied ✓ ₹30 discount applied. ':'Coupon applied ✓ Discount applied for '+code+'. ')+'You will pay ₹'+currentPaymentAmount+' through Cashfree.','ok');
- }catch(e){console.error('Coupon apply error:',e);couponStatus('Could not check this coupon. Please try again.','err');}
- finally{if(btn){btn.disabled=false;btn.textContent='Apply';}}
+ appliedCoupon={code,label:code,source:'server'};
+ const base=(window.__deAdminCourseCatalog||{})[String(currentCourse)]||{};
+ const raw=Number(base.price??base.amount??99);
+ currentPaymentAmount=Number.isFinite(raw)&&raw>=0?raw:99;
+ const price=overlay.querySelector('.payment-price');if(price)price.textContent='₹'+currentPaymentAmount+' INR';
+ const head=overlay.querySelector('.payment-head h3');if(head)head.textContent='Course Purchase • Coupon pending';
+ couponStatus('Coupon added ✓ It will be securely validated and the final discounted amount will be shown by the server at checkout.','ok');
 }
 async function openPayment(courseId){
  // Recover Firebase's persisted signed-in user if the auth-state callback has
@@ -9373,8 +9356,6 @@ async function submitPurchase(){
  if(!currentUid||!currentCourse){showStatus('Please sign in to purchase this course.','err');return;}
  const user=auth2?.currentUser;
  if(!user){showStatus('Your login session expired. Please sign in again.','err');return;}
- const amount=Number(currentPaymentAmount);
- if(!Number.isFinite(amount)||amount<1){showStatus('Invalid course amount. Please contact support.','err');return;}
  submitEl.disabled=true;submitEl.innerHTML='<i class="fa-solid fa-spinner fa-spin"></i> Creating secure payment…';showStatus('Connecting to Cashfree…','warn');
  try{
    // Resolve the saved profile number before creating the order.
@@ -9392,11 +9373,19 @@ async function submitPurchase(){
    currentProfile.mobile=mobile;
    const idToken=await user.getIdToken(true);
    const orderRes=await fetch('/api/create-order',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+idToken},body:JSON.stringify({
-     courseId:String(currentCourse),amount,originalAmount:Number((window.__deAdminCourseCatalog||{})[String(currentCourse)]?.price??(window.__deAdminCourseCatalog||{})[String(currentCourse)]?.amount??amount),couponCode:appliedCoupon?.code||'',couponDiscount:appliedCoupon?Math.max(0,Number((window.__deAdminCourseCatalog||{})[String(currentCourse)]?.price??amount)-amount):0,couponOwnerUid:appliedCoupon?.couponOwnerUid||'',couponSource:appliedCoupon?.source||'',returnPath:location.pathname,courseName:String(courseNames[currentCourse]||getCourseDisplayName(currentCourse)||'Diploma Engineers Course'),
+     courseId:String(currentCourse),couponCode:appliedCoupon?.code||'',returnPath:location.pathname,courseName:String(courseNames[currentCourse]||getCourseDisplayName(currentCourse)||'Diploma Engineers Course'),
      customer:{name:String(currentProfile.name||user.displayName||'Student'),email:String(currentProfile.email||user.email||''),phone:String(currentProfile.mobile||'')}
    })});
    const order=await orderRes.json().catch(()=>({}));
    if(!orderRes.ok||!order.payment_session_id||!order.order_id)throw new Error(order.error||order.message||'Could not create Cashfree order.');
+   // Only display the amount returned by the trusted order API. Never derive
+   // a discount or payable amount from browser-side coupon data.
+   const serverAmount=Number(order.finalAmount??order.final_amount??order.payableAmount??order.payable_amount??order.amount);
+   if(!Number.isFinite(serverAmount)||serverAmount<1)throw new Error('The server did not return a valid payable amount. Please contact support.');
+   currentPaymentAmount=serverAmount;
+   const serverPrice=overlay.querySelector('.payment-price');if(serverPrice)serverPrice.textContent='₹'+serverAmount+' INR';
+   const serverHead=overlay.querySelector('.payment-head h3');if(serverHead)serverHead.textContent='Course Purchase • ₹'+serverAmount;
+   if(appliedCoupon)couponStatus('Coupon verified ✓ Final payable amount: ₹'+serverAmount+'.','ok');
    try{localStorage.setItem('de_cashfree_pending_'+currentUid,JSON.stringify({orderId:order.order_id,courseId:String(currentCourse),createdAt:Date.now()}));}catch(e){}
    if(!window.Cashfree){await new Promise((resolve,reject)=>{const sc=document.createElement('script');sc.src='https://sdk.cashfree.com/js/v3/cashfree.js';sc.onload=resolve;sc.onerror=()=>reject(new Error('Cashfree checkout library failed to load'));document.head.appendChild(sc);});}
    const cashfree=window.Cashfree({mode:order.environment==='production'?'production':'sandbox'});

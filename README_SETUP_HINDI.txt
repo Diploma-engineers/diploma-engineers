@@ -97,3 +97,20 @@ COMMON ERRORS
 SECURITY
 --------
 यह API Firebase ID tokens verify करती है। Cashfree Secret और Google private key server-side ही रहें। Vercel project access सीमित रखें। Production से पहले sandbox test करें।
+
+
+COUPON CHECKOUT PATCH (SERVER-VERIFIED)
+--------------------------------------
+नए Coupon flow में Browser coupon discount खुद calculate नहीं करता।
+1. POST /api/validate-coupon Admin Firebase के courseCatalog, courseCoupons और publicAdminCoupons records देखकर originalAmount, discountAmount और finalAmount देता है।
+2. App वही server-calculated finalAmount दिखाता है।
+3. POST /api/create-order coupon को फिर से server पर verify करता है और Cashfree order_amount में केवल server-calculated amount भेजता है। Browser से भेजे गए amount को price decision के लिए trust नहीं किया जाता।
+4. Cashfree PAID verify-payment/webhook के बाद ही courseAccess unlock होता है। Failed/Cancelled/Abandoned checkout से course unlock नहीं होता।
+
+DEPLOY IMPORTANT:
+- ZIP के अंदर de-final folder की contents को Vercel project root में copy/overwrite करें।
+- खास तौर पर api/create-order.js और lib/coupons.js overwrite हों तथा नया api/validate-coupon.js upload हो।
+- Existing api/verify-payment.js, api/cashfree-webhook.js, lib/firebase.js, package.json और बाकी API files भी इसी ZIP में हैं।
+- Vercel environment variables पहले से मौजूद रहने दें: STUDENT_FIREBASE_SERVICE_ACCOUNT_JSON, ADMIN_FIREBASE_SERVICE_ACCOUNT_JSON, CASHFREE_APP_ID, CASHFREE_SECRET_KEY, CASHFREE_ENV, APP_BASE_URL, CASHFREE_WEBHOOK_URL, CASHFREE_API_VERSION.
+- Deploy के बाद /api/validate-coupon endpoint उपलब्ध होना चाहिए। App page reload/login के बाद coupon Apply test करें।
+- पहले Cashfree Sandbox test करें; real transaction के बिना live success का दावा न करें।

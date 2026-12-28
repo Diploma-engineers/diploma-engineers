@@ -4117,8 +4117,8 @@ onValue(ref(db,&quot;branchSubjectMaster/newCatalog&quot;),snap=&gt;{
 <p>Use practice tests to identify topics that need more revision. A result is a learning guide, not a substitute for studying the full syllabus.</p>
 </article>
 <article class="de-howto-card">
-<div class="de-howto-card-head"><div class="de-howto-icon"><i class="fas fa-play-circle"></i></div><div><h2>5. Buy a Course &amp; Play Course Videos</h2><p class="de-howto-sub">Access paid lessons after the course is approved.</p></div></div>
-<ol><li>Open the Courses/Unlock Courses section and choose the course you want.</li><li>Read the course title, description, included semester/content and price shown on its page before paying.</li><li>Tap <b>Buy</b> or <b>Unlock</b> and follow the payment instructions displayed inside the app.</li><li>Complete the payment on Cashfree and wait for the server to verify it. Never share your Cashfree OTP or card details with anyone.</li><li>Wait for the payment request to be verified/approved. Do not submit repeated payments just because approval takes time.</li><li>After Cashfree confirms payment, course access is granted automatically. Open the course, choose the semester/folder and tap the video or lesson you want to watch. Press the player's Play button; use pause/full-screen controls as needed.</li></ol>
+<div class="de-howto-card-head"><div class="de-howto-icon"><i class="fas fa-play-circle"></i></div><div><h2>5. Buy a Course &amp; Play Course Videos</h2><p class="de-howto-sub">Access paid lessons immediately after Cashfree confirms payment.</p></div></div>
+<ol><li>Open the Courses/Unlock Courses section and choose the course you want.</li><li>Read the course title, description, included semester/content and price shown on its page before paying.</li><li>Tap <b>Buy</b> or <b>Unlock</b> and follow the payment instructions displayed inside the app.</li><li>Complete the payment on Cashfree and wait for the server to verify it. Never share your Cashfree OTP or card details with anyone.</li><li>Cashfree verifies the payment automatically. If you leave checkout or payment fails, no access is granted and you can try again.</li><li>After Cashfree confirms payment, course access is granted automatically. Open the course, choose the semester/folder and tap the video or lesson you want to watch. Press the player's Play button; use pause/full-screen controls as needed.</li></ol>
 <div class="de-howto-tip"><b>Video not playing?</b> Check your internet, wait for buffering, try the play button again and reopen the lesson. If access is still locked after successful payment, contact support with the course name and transaction reference—never share your password or OTP.</div>
 </article>
 <article class="de-howto-card">
@@ -4151,12 +4151,12 @@ onValue(ref(db,&quot;branchSubjectMaster/newCatalog&quot;),snap=&gt;{
 </article>
 <article class="de-howto-card">
 <div class="de-howto-card-head"><div class="de-howto-icon"><i class="fas fa-wrench"></i></div><div><h2>10. Quick Troubleshooting</h2><p class="de-howto-sub">Try these safe steps for common problems.</p></div></div>
-<ul><li><b>Content keeps loading:</b> check the internet connection, wait briefly, then reopen the section or retry.</li><li><b>“No data” appears:</b> make sure the right branch, semester and subject are selected. If it persists, report the exact folder/page.</li><li><b>PDF will not open/download:</b> try the viewer's download/print control, check available device storage and allow downloads if your browser asks.</li><li><b>Course still locked:</b> verify the payment status and submitted reference; contact support if the request is still pending.</li><li><b>Test does not start or result is missing:</b> reopen Test Series, check connectivity, and report the test name and approximate time.</li><li><b>Login issue:</b> check the email address and use Forgot Password if necessary.</li></ul>
+<ul><li><b>Content keeps loading:</b> check the internet connection, wait briefly, then reopen the section or retry.</li><li><b>“No data” appears:</b> make sure the right branch, semester and subject are selected. If it persists, report the exact folder/page.</li><li><b>PDF will not open/download:</b> try the viewer's download/print control, check available device storage and allow downloads if your browser asks.</li><li><b>Course still locked:</b> verify the payment status and submitted reference; retry payment if Cashfree did not confirm it as successful.</li><li><b>Test does not start or result is missing:</b> reopen Test Series, check connectivity, and report the test name and approximate time.</li><li><b>Login issue:</b> check the email address and use Forgot Password if necessary.</li></ul>
 </article>
 <article class="de-howto-card full">
 <div class="de-howto-card-head"><div class="de-howto-icon"><i class="fas fa-circle-question"></i></div><div><h2>Frequently Asked Questions</h2><p class="de-howto-sub">Quick answers to common student questions.</p></div></div>
 <details><summary>Are all resources free?</summary><p>Availability and pricing can differ by resource. Check the individual notes, PDF or course page for the access and price information displayed there before proceeding.</p></details>
-<details><summary>How do I know a course is ready to watch?</summary><p>Open the course from your account. If it is still locked or pending approval, follow the status shown in the app. Once approved, open the course folder and select a video/lesson.</p></details>
+<details><summary>How do I know a course is ready to watch?</summary><p>Open the course from your account. If it is still locked, confirm that Cashfree shows the payment as successful. Unsuccessful or abandoned payments do not unlock the course; retry payment from the course page.</p></details>
 <details><summary>What should I include in feedback?</summary><p>Give a star rating and a concise description. Include the page, branch/semester where relevant, the steps you took and the error message. Do not include passwords or OTPs.</p></details>
 <details><summary>Why should I share the app?</summary><p>Sharing helps classmates discover study material and practice resources that may support their preparation. They can open the shared link and explore what is available for their branch.</p></details>
 <details><summary>What if my problem is not listed here?</summary><p>Contact Diploma Engineers using WhatsApp, phone, Telegram or email above. Describe the issue clearly so the team can understand what happened.</p></details>
@@ -8553,7 +8553,7 @@ async function refreshCoursePaymentQR(){
 
 // Coupon entry is enabled only for courses loaded from the Firebase Admin catalog.
  // Founder-created Admin coupons are validated from the Admin Firebase public index.
- // The student's Firebase purchase/access records and UTR approval flow remain unchanged.
+ // Cashfree is the only paid-course checkout. No student-facing UTR or admin approval queue is used.
 function isFirebaseUploadedCourse(courseId){
  const id=String(courseId||'');
  if(!id)return false;
@@ -8901,7 +8901,7 @@ async function openPayment(courseId){
 let legacyCashfreeCleanupForUid='';
 async function cleanupLegacyCashfreeTracking(user){
  if(!user||legacyCashfreeCleanupForUid===user.uid)return;
- const key='de_cashfree_legacy_cleanup_v1_'+user.uid;
+ const key='de_cashfree_legacy_cleanup_v2_'+user.uid;
  try{if(sessionStorage.getItem(key)==='done'){legacyCashfreeCleanupForUid=user.uid;return;}}catch(e){}
  legacyCashfreeCleanupForUid=user.uid;
  try{
@@ -9227,10 +9227,11 @@ async function submitPurchase(){
      }
      throw new Error(checkoutError.message||'Payment failed. Please try again.');
    }
-   if(checkoutResult?.paymentDetails){
-     showStatus('Checking payment status…','warn');
-     await verifyCashfreeReturn(order.order_id);
-   }
+   // The checkout promise can resolve without paymentDetails when the student
+   // dismisses the modal. Always reconcile this order with Cashfree; only PAID
+   // can unlock access, while ACTIVE/FAILED/USER_DROPPED leaves Buy available.
+   showStatus('Checking payment status…','warn');
+   await verifyCashfreeReturn(order.order_id);
    submitEl.disabled=false;submitEl.innerHTML='<i class="fa-solid fa-lock"></i> Pay Securely with Cashfree';
  }catch(e){
    console.error('[Cashfree checkout]',e);
@@ -9431,8 +9432,8 @@ window.playPaymentSuccessSound=function(){const a=document.getElementById('payme
 <!-- =========================================================
      PAID COURSE DETAIL + ACCESS FLOW
      Flow:
-     Course Section -> Course Detail -> Get This Course -> QR/UTR
-     -> Admin approval -> Course content opens directly
+     Course Section -> Course Detail -> Buy Course -> Cashfree
+     -> Server confirms PAID -> Course content unlocks automatically
 ========================================================= -->
 <!-- =========================================================
      PREMIUM CONTENT MEDIA LOCK
@@ -10926,11 +10927,11 @@ async function showCourseValidity(c){
     const expired=!!expiry&&Date.now()>=expiry;
     window.__deCourseValidityExpiry=expiry||0;
     const left=expiry?Math.max(0,Math.ceil((expiry-Date.now())/DAY_MS)):null;
-    let label=expiry?`Expires on: ${dateLabel(expiry)}`:'This course is valid for 210 days after admin approval.';
+    let label=expiry?`Expires on: ${dateLabel(expiry)}`:'This course is valid for 210 days from successful Cashfree payment.';
     if(expiry)label+=` · ${expired?'EXPIRED':left+' day'+(left===1?'':'s')+' remaining'}`;
     if(metaEl){const badge=document.createElement('span');badge.className='decr-pill decr-validity-pill';badge.style.cssText=`background:${expired?'#fee2e2':'#dcfce7'};color:${expired?'#b91c1c':'#166534'};border-color:${expired?'#fecaca':'#bbf7d0'};font-weight:800;white-space:normal`;badge.textContent=label;metaEl.appendChild(badge);}
     if(playerValidity){playerValidity.textContent=label;playerValidity.classList.toggle('expired',expired);}
-    if(banner){banner.classList.toggle('expired',expired);banner.innerHTML=`<strong>${expiry?'Course Expires On: '+dateLabel(expiry):'Course Expiry Date'}</strong><span>${approved?'Approval Date: '+dateLabel(approved):'Approval date will appear after admin approval.'}</span><span class="decr-validity-state">${missing?'Waiting for approval record':expired?'COURSE EXPIRED':expiry?`${left} day${left===1?'':'s'} remaining`:'This course will remain valid for 210 days after admin approval.'}</span>`;}
+    if(banner){banner.classList.toggle('expired',expired);banner.innerHTML=`<strong>${expiry?'Course Expires On: '+dateLabel(expiry):'Course Expiry Date'}</strong><span>${approved?'Approval Date: '+dateLabel(approved):'Payment verification date will appear after successful payment.'}</span><span class="decr-validity-state">${missing?'Waiting for approval record':expired?'COURSE EXPIRED':expiry?`${left} day${left===1?'':'s'} remaining`:'This course will remain valid for 210 days from successful Cashfree payment.'}</span>`;}
   };
   if(!courseId){paint(0,0,true);return;}
   try{
@@ -10941,7 +10942,7 @@ async function showCourseValidity(c){
   }catch(e){
     console.warn('[Course validity display]',e);
     if(banner){banner.classList.remove('expired');banner.innerHTML='<strong>Course Expiry Date</strong><span>This course is valid for 210 days after admin approval.</span><span class="decr-validity-state">Your exact expiry date will appear after purchase and admin approval.</span>';}
-    if(playerValidity)playerValidity.textContent='Course validity: 210 days after admin approval.';
+    if(playerValidity)playerValidity.textContent='Course validity: 210 days from successful Cashfree payment.';
   }
 }
 
@@ -11556,7 +11557,7 @@ window.addEventListener('popstate',function(e){
 <div class="de-fcd-stat"><i class="fa-solid fa-circle-check"></i><span id="deFcdCount">Course resources</span></div>
 <div class="de-fcd-validity" id="deFcdValidity" style="margin-top:14px;padding:14px;border:1px solid #bfdbfe;border-radius:14px;background:#eff6ff;color:#1e3a8a;line-height:1.65">
 <strong style="display:block;font-size:15px"><i class="fa-regular fa-calendar-check"></i> Course Expiry Date</strong>
-<span id="deFcdValidityText">This course is valid for 210 days after admin approval. Your exact expiry date will appear after purchase and admin approval.</span>
+<span id="deFcdValidityText">This course is valid for 210 days from successful Cashfree payment. Your exact expiry date appears after payment verification.</span>
 </div>
 <div class="de-fcd-stat"><i class="fa-solid fa-mobile-screen-button"></i><span>Mobile और Computer दोनों पर उपयोग करें</span></div>
 </section>
@@ -11609,19 +11610,19 @@ window.addEventListener('popstate',function(e){
    const el=$('deFcdValidityText'); if(!el)return;
    const inline=$('deFcdValidityInline'),inlineText=$('deFcdValidityInlineText'),buy=$('deFcdBuy'),priceBadge=$('deFcdPrice');
    const showInline=(text,approved)=>{if(inlineText)inlineText.textContent=text;if(inline)inline.style.display=approved?'block':'none';if(buy)buy.classList.toggle('de-access-approved',!!approved);if(priceBadge&&approved)priceBadge.style.display='none';else if(priceBadge)priceBadge.style.display='';};
-   showInline('Course validity: 210 days after admin approval.',false);
-   el.textContent='This course is valid for 210 days after admin approval. Checking your purchase and approval status…';
+   showInline('Course validity: 210 days from successful Cashfree payment.',false);
+   el.textContent='This course is valid for 210 days from successful Cashfree payment. Checking payment status…';
    try{
      if(typeof ensureStudentFirebase==='function')ensureStudentFirebase();
      const user=window.__deStudentAuth?.currentUser||window.__deSignedInStudent||window.__deMainAuth?.currentUser||null;
-     if(!user?.uid){el.textContent='This course is valid for 210 days after admin approval. Your exact expiry date will appear after you purchase the course and the admin approves your payment.';showInline('Course validity: 210 days after admin approval.',false);return;}
+     if(!user?.uid){el.textContent='This course is valid for 210 days from successful Cashfree payment. Your exact expiry date will appear after payment verification.';showInline('Course validity: 210 days from successful Cashfree payment.',false);return;}
      const v=await window.__deCourseGetApprovalRecord(user.uid,id);
-     if(!v){el.textContent='This course is valid for 210 days after admin approval. Your exact expiry date will appear here after purchase and admin approval.';showInline('Course validity: 210 days after admin approval.',false);return;}
+     if(!v){el.textContent='This course is valid for 210 days from successful Cashfree payment. Your exact expiry date will appear here after payment verification.';showInline('Course validity: 210 days from successful Cashfree payment.',false);return;}
      const {approvedAt,expiresAt}=window.__deCourseRecordDates(v);
-     if(!approvedAt||!expiresAt){el.textContent='This course is valid for 210 days after admin approval. The exact expiry date will appear once the admin approval date is saved.';showInline('Course validity: 210 days after admin approval.',false);return;}
+     if(!approvedAt||!expiresAt){el.textContent='This course is valid for 210 days from successful Cashfree payment. The exact expiry date will appear after payment verification.';showInline('Course validity: 210 days from successful Cashfree payment.',false);return;}
      const left=Math.max(0,Math.ceil((expiresAt-Date.now())/DAY_MS));
      const state=Date.now()>=expiresAt?'EXPIRED':`${left} day${left===1?'':'s'} remaining`;
-     el.innerHTML=`<strong>Course expires on: ${dateLabel(expiresAt)}</strong><br>Approval date: ${dateLabel(approvedAt)}<br><strong style="color:${left?'#166534':'#b91c1c'}">${state}</strong>`;
+     el.innerHTML=`<strong>Course expires on: ${dateLabel(expiresAt)}</strong><br>Payment verified: ${dateLabel(approvedAt)}<br><strong style="color:${left?'#166534':'#b91c1c'}">${state}</strong>`;
      const valid=Date.now()<expiresAt;showInline(`Valid till ${dateLabel(expiresAt)} · ${state}`,valid);
    }catch(err){console.warn('[Course Detail validity]',err);el.textContent='Could not load your course expiry date. Please refresh and check your internet connection.';showInline('Could not load validity. Please refresh and check your connection.',false);}
  }

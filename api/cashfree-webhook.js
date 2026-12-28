@@ -39,11 +39,20 @@ module.exports=async function handler(req,res){
   if(Math.abs(amount-Number(order.amount))>0.009)return send(res,409,{success:false,error:'Webhook amount mismatch.'});
   const days=Number(process.env.COURSE_VALIDITY_DAYS||210);
   const access={uid:order.uid,courseId:order.courseId,courseName:order.courseName||'Course',status:'approved',approved:true,verified:true,paid:true,paymentMethod:'cashfree',paymentProvider:'cashfree',orderId,cfPaymentId:payload?.data?.payment?.cf_payment_id||null,amount,originalAmount:Number(order.originalAmount??amount),discountAmount:Number(order.discountAmount||0),couponCode:String(order.couponCode||''),currency:'INR',approvedAt:now,createdAt:order.createdAt||now,updatedAt:now,expiresAt:now+days*86400000,validityDays:days};
+  // Verified Cashfree payment unlocks the course directly. The Admin Panel UTR
+  // purchase queue is deliberately not involved in this flow.
+  const legacyPurchaseRef=db.ref(`utrPurchases/${order.uid}/${order.courseId}/${orderId}`);
+  const legacyPurchaseSnap=await legacyPurchaseRef.get();
+  if(legacyPurchaseSnap.exists()){
+   const legacy=legacyPurchaseSnap.val()||{};
+   if(legacy.paymentMethod==='cashfree'||legacy.orderId===orderId||legacy.purchaseId===orderId)await legacyPurchaseRef.remove();
+  }
+  const legacyIndexRef=db.ref(`userPurchaseIndex/${order.uid}/${order.courseId}`);
+  const legacyIndexSnap=await legacyIndexRef.get();
+  if(legacyIndexSnap.exists()&&String(legacyIndexSnap.val()?.purchaseId||'')===orderId)await legacyIndexRef.remove();
   await Promise.all([
    orderRef.update({status:'paid',cashfreeStatus:'PAID',paidAt:now,updatedAt:now}),
-   db.ref(`courseAccess/${order.uid}/${order.courseId}`).set(access),
-   db.ref(`utrPurchases/${order.uid}/${order.courseId}/${orderId}`).update({...access,status:'verified',purchaseId:orderId}),
-   db.ref(`userPurchaseIndex/${order.uid}/${order.courseId}`).set({purchaseId:orderId,updatedAt:now})
+   db.ref(`courseAccess/${order.uid}/${order.courseId}`).set(access)
   ]);
   return send(res,200,{success:true});
  }catch(e){console.error('[Cashfree webhook]',e.message||e);return send(res,500,{success:false,error:e.message||'Webhook failed.'});}

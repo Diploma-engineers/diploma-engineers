@@ -33,11 +33,20 @@ module.exports=async function handler(req,res){
   const paidAmount=Number(cf.order_amount);if(!Number.isFinite(paidAmount)||Math.abs(paidAmount-Number(record.amount))>0.009)return send(res,409,{success:false,error:'Cashfree paid amount does not match the saved order amount. Access was not granted.'});
   const now=Date.now(),validityDays=Number(process.env.COURSE_VALIDITY_DAYS||210),expiresAt=now+validityDays*86400000;
   const access={uid:user.uid,courseId:record.courseId,courseName:record.courseName||'Course',status:'approved',approved:true,verified:true,paid:true,paymentMethod:'cashfree',paymentProvider:'cashfree',orderId,cfOrderId:cf.cf_order_id||record.cfOrderId||null,amount:paidAmount,originalAmount:Number(record.originalAmount??paidAmount),discountAmount:Number(record.discountAmount||0),couponCode:String(record.couponCode||''),currency:'INR',approvedAt:now,createdAt:record.createdAt||now,updatedAt:now,expiresAt,validityDays};
+  // Cashfree is the sole approval authority: successful server verification writes
+  // courseAccess directly. Do not create UTR/Admin Panel approval queue records.
+  const legacyPurchaseRef=db.ref(`utrPurchases/${user.uid}/${record.courseId}/${orderId}`);
+  const legacyPurchaseSnap=await legacyPurchaseRef.get();
+  if(legacyPurchaseSnap.exists()){
+   const legacy=legacyPurchaseSnap.val()||{};
+   if(legacy.paymentMethod==='cashfree'||legacy.orderId===orderId||legacy.purchaseId===orderId)await legacyPurchaseRef.remove();
+  }
+  const legacyIndexRef=db.ref(`userPurchaseIndex/${user.uid}/${record.courseId}`);
+  const legacyIndexSnap=await legacyIndexRef.get();
+  if(legacyIndexSnap.exists()&&String(legacyIndexSnap.val()?.purchaseId||'')===orderId)await legacyIndexRef.remove();
   await Promise.all([
    db.ref(`courseAccess/${user.uid}/${record.courseId}`).set(access),
-   orderRef.update({status:'paid',cashfreeStatus:'PAID',paidAt:now,updatedAt:now,cfPaymentId:cf.cf_payment_id||null}),
-   db.ref(`utrPurchases/${user.uid}/${record.courseId}/${orderId}`).update({...access,status:'verified',purchaseId:orderId}),
-   db.ref(`userPurchaseIndex/${user.uid}/${record.courseId}`).set({purchaseId:orderId,updatedAt:now})
+   orderRef.update({status:'paid',cashfreeStatus:'PAID',paidAt:now,updatedAt:now,cfPaymentId:cf.cf_payment_id||null})
   ]);
   return send(res,200,{success:true,paid:true,unlocked:true,status:'PAID',courseId:record.courseId,expiresAt,amount:paidAmount});
  }catch(e){console.error('[Cashfree verify-payment]',e.code||'',e.message||e);return send(res,e.status||500,{success:false,code:e.code||'VERIFY_PAYMENT_FAILED',error:e.message||'Payment verification failed.'});}

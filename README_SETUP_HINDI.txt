@@ -15,8 +15,8 @@ Live Cashfree/Google/Firebase credentials उपलब्ध न होने �
 
 DEPLOYMENT
 ----------
-1) ZIP extract करें। इसके अंदर api/, lib/, package.json और यह README सीधे project root में होने चाहिए।
-2) मौजूदा project की बाकी files को delete/replace न करें। केवल api और lib की इन files को merge करें। package.json की dependencies merge करें।
+1) ZIP extract करें। ZIP के अंदर `de-final/` folder है। उसके अंदर की `api/`, `lib/`, `package.json` files को अपने Vercel project के root में merge करें।
+2) मौजूदा project की बाकी files को delete न करें। केवल दी गई API files को उसी नाम की existing files से replace करें और बाकी upload/Drive files को सुरक्षित रखें। `package.json` की dependencies अपने मौजूदा package.json में merge करें।
 3) Vercel में निम्न Environment Variables जोड़ें:
 
 CASHFREE_APP_ID                 Cashfree App ID
@@ -24,7 +24,7 @@ CASHFREE_SECRET_KEY             Cashfree Secret Key
 CASHFREE_ENV                    sandbox या production (पहले sandbox)
 CASHFREE_API_VERSION            2023-08-01
 APP_BASE_URL                    https://diplomaengineers.vercel.app
-CASHFREE_WEBHOOK_URL             https://diplomaengineers.vercel.app/api/cashfree-webhook (वैकल्पिक)
+CASHFREE_WEBHOOK_URL             https://<your-vercel-domain>/api/cashfree-webhook (abandon/failure status updates के लिए set करें)
 
 STUDENT_FIREBASE_SERVICE_ACCOUNT_JSON
   Firebase project diploma-app-9a378 का पूरा Service Account JSON.
@@ -34,15 +34,15 @@ ADMIN_FIREBASE_SERVICE_ACCOUNT_JSON
   Firebase project diplomaengineers-869df का पूरा Service Account JSON.
   यह API courseCatalog पढ़ने के लिए उपयोग करती है।
 
-GOOGLE_OAUTH_CLIENT_ID         Google Auth Platform > Clients > Diploma Engineers Web का Client ID
-GOOGLE_OAUTH_CLIENT_SECRET     उसी OAuth Web Client का Client Secret
-GOOGLE_OAUTH_REFRESH_TOKEN     OAuth Playground से बनाया गया Refresh Token; Playground में Use your own OAuth credentials चालू रखें
-DRIVE_FOLDER_ID                Personal Gmail Google Drive के parent/root folder की ID
-DRIVE_ORGANIZE_BY_BRANCH       true (branch/semester/subject/category folders)
+GOOGLE_DRIVE_SERVICE_ACCOUNT_JSON
+  Google Drive API वाला Service Account JSON. Drive helper DRIVE_SERVICE_ACCOUNT_JSON या GOOGLE_SERVICE_ACCOUNT_JSON भी स्वीकार करता है।
+
+DRIVE_FOLDER_ID                 Google Drive का parent/root folder ID
+DRIVE_ORGANIZE_BY_BRANCH        true (branch/semester/subject/category folders)
 COURSE_VALIDITY_DAYS             210 (optional)
 
-4) Google Cloud Console में Google Drive API Enable करें। OAuth Client में Authorized redirect URI https://developers.google.com/oauthplayground होना चाहिए। OAuth Playground Settings में Use your own OAuth credentials चुनकर इसी Web Client का Client ID और Client Secret लगाएँ। Scope https://www.googleapis.com/auth/drive रखें और Offline access / Consent prompt के साथ Refresh Token बनाएँ। जिस Gmail से Authorize किया है, उसी Gmail के Drive में DRIVE_FOLDER_ID वाला folder होना चाहिए।
-5) Cashfree Dashboard में webhook URL /api/cashfree-webhook register करें और payment success event enable करें।
+4) Google Cloud Console में Google Drive API Enable करें। DRIVE_FOLDER_ID वाले Drive folder को Google Drive service account की client_email पर Editor permission दें।
+5) CASHFREE_WEBHOOK_URL में अपना deployed backend domain डालें और Cashfree Dashboard में उसी `/api/cashfree-webhook` URL को register करें। Payment success तथा failed/user-dropped event notifications enable करें। इससे checkout छोड़ने/failed होने पर order status भी update होगा।
 6) पहले CASHFREE_ENV=sandbox रखें और sandbox credentials से परीक्षण करें। सभी tests पास होने के बाद ही production credentials और CASHFREE_ENV=production लगाएँ।
 7) Vercel पर Redeploy करें। Runtime Logs में create-order, verify-payment, upload और upload-chunk देखें।
 
@@ -52,11 +52,17 @@ FIREBASE ACCESS NOTES
 - दोनों JSON को एक-दूसरे से बदलकर न रखें।
 - Service Account JSON/Private Key को HTML, GitHub या public chat में कभी न डालें। केवल Vercel Environment Variables में रखें।
 
-COUPON NOTE
------------
-मौजूदा App coupon discount को browser से amount के रूप में भेजती है। Backend client amount पर भरोसा नहीं करता।
-जब तक actual coupon records/rules server-side verify नहीं किए जाते, discounted amount को reject किया जाएगा और user को coupon हटाकर Admin catalog price पर भुगतान करना होगा।
-यह जानबूझकर रखा गया security check है ताकि कोई client amount को ₹1 करके paid access न ले सके। Coupon support जोड़ने के लिए Admin Panel के coupon database path/schema और validation rules को Backend में integrate करना होगा।
+COUPON CHECKOUT + ABANDONED CHECKOUT BEHAVIOUR
+---------------------------------------------
+इस अपडेट में Cashfree coupon checkout server-side enable है।
+- api/create-order.js Admin Firebase के /courseCatalog/{courseId}/coupons, /courseCoupons/{courseId}/coupons/{CODE} और /publicAdminCoupons/{CODE} records को validate करता है।
+- Founder/Admin coupon का owner, active state और selected-course restriction जाँची जाती है।
+- Cashfree order में वही server-calculated discounted amount भेजा जाता है। Browser से भेजा amount trusted नहीं है; backend खुद amount पुनः calculate करता है और preview mismatch होने पर order रोक देता है।
+- API response में amount/finalAmount लौटता है ताकि App checkout से पहले वही payable amount दिखा सके।
+- FAILED, USER_DROPPED, CANCELLED और EXPIRED जैसी स्थिति में order तथा UTR purchase status failed update होता है। Course केवल Cashfree PAID की server verification या verified webhook के बाद unlock होता है।
+- App में pending-payment tracking card हटाया गया है। Checkout छोड़ने/Back करने पर app कोई Track Payment card नहीं दिखाता और payment पूरा न होने पर course locked रहता है।
+
+महत्वपूर्ण: Coupon metadata Admin project `diplomaengineers-869df` के Firebase Realtime Database में सही तरह मौजूद होना चाहिए। Founder/Admin coupon का `/publicAdminCoupons/{CODE}` record active होना चाहिए; Admin coupon के लिए `/adminProfiles/{uid}` में वही current `couponCode` तथा active profile होना चाहिए। Course-specific coupon `/courseCatalog/{courseId}/coupons` या `/courseCoupons/{courseId}/coupons` में उपलब्ध होना चाहिए।
 
 TEST CHECKLIST
 --------------
@@ -82,9 +88,7 @@ COMMON ERRORS
 -------------
 - STUDENT_FIREBASE_SERVICE_ACCOUNT_JSON_MISSING: Student Firebase service account env missing.
 - ADMIN_FIREBASE_SERVICE_ACCOUNT_JSON_MISSING: Catalog Firebase service account env missing.
-- DRIVE_OAUTH_CONFIG_MISSING: GOOGLE_OAUTH_CLIENT_ID, GOOGLE_OAUTH_CLIENT_SECRET या GOOGLE_OAUTH_REFRESH_TOKEN में से कोई Vercel Variable missing है।
-- DRIVE_OAUTH_CLIENT_INVALID: Client ID / Client Secret गलत हैं या अलग OAuth Client के हैं।
-- DRIVE_OAUTH_REFRESH_TOKEN_INVALID: Refresh Token expired/revoked है या अलग OAuth Client से बनाया गया था।
+- GOOGLE_DRIVE_SERVICE_ACCOUNT_JSON missing: Drive service account env missing.
 - DRIVE_FOLDER_ID missing: root folder ID env missing.
 - CASHFREE_CREDENTIALS_MISSING: Cashfree App ID/Secret missing.
 - Course price mismatch: Admin catalog price और client display price अलग है या coupon applied है.
@@ -93,10 +97,3 @@ COMMON ERRORS
 SECURITY
 --------
 यह API Firebase ID tokens verify करती है। Cashfree Secret और Google private key server-side ही रहें। Vercel project access सीमित रखें। Production से पहले sandbox test करें।
-
-OAUTH NOTE
------------
-- Drive upload अब Personal Gmail OAuth के जरिए होती है; Google Drive Service Account credentials का उपयोग नहीं होता।
-- तीनों GOOGLE_OAUTH_* Variables एक ही OAuth Web Client के होने चाहिए। Refresh Token उसी Client ID/Secret से generate करें।
-- External OAuth app Testing status में होने पर Google Drive scope का Refresh Token सामान्यतः 7 दिन में expire हो सकता है। स्थायी इस्तेमाल के लिए OAuth Consent Screen का Publishing status In production करें; Google verification / unverified-app limits लागू हो सकती हैं।
-- Vercel Environment Variables बदलने के बाद Production deployment को Redeploy करें।

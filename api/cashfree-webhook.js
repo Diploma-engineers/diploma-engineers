@@ -2,6 +2,7 @@
 const crypto=require('crypto');
 const {admin,studentApp}=require('../lib/firebase');
 function send(res,s,b){res.setHeader('Cache-Control','no-store');return res.status(s).json(b);}
+const FAILED_STATUSES=new Set(['FAILED','USER_DROPPED','CANCELLED','CANCELED','EXPIRED','TERMINATED','CANCELLED_BY_USER']);
 module.exports=async function handler(req,res){
  if(req.method!=='POST')return send(res,405,{success:false,error:'Only POST is allowed.'});
  try{
@@ -11,14 +12,33 @@ module.exports=async function handler(req,res){
   const raw=Buffer.isBuffer(req.body)?req.body:Buffer.from(typeof req.body==='string'?req.body:JSON.stringify(req.body||{}));
   const expected=crypto.createHmac('sha256',secret).update(timestamp+raw.toString('utf8')).digest('base64');
   const a=Buffer.from(expected),b=Buffer.from(signature);if(a.length!==b.length||!crypto.timingSafeEqual(a,b))return send(res,401,{success:false,error:'Invalid webhook signature.'});
-  const payload=JSON.parse(raw.toString('utf8'));const orderId=String(payload?.data?.order?.order_id||payload?.data?.order_id||'');const paymentStatus=String(payload?.data?.payment?.payment_status||'').toUpperCase();
+  const payload=JSON.parse(raw.toString('utf8'));
+  const orderId=String(payload?.data?.order?.order_id||payload?.data?.order_id||'');
+  const paymentStatus=String(payload?.data?.payment?.payment_status||'').toUpperCase();
   if(!orderId)return send(res,200,{success:true,ignored:true});
-  if(paymentStatus!=='SUCCESS')return send(res,200,{success:true,ignored:true,status:paymentStatus||'UNKNOWN'});
-  const db=admin.database(studentApp());const ref=db.ref(`cashfreeOrders/${orderId}`);const snap=await ref.get();if(!snap.exists())return send(res,200,{success:true,ignored:true,reason:'Order not found'});
-  const order=snap.val();const amount=Number(payload?.data?.payment?.payment_amount??payload?.data?.order?.order_amount??order.amount);
+  const db=admin.database(studentApp());const orderRef=db.ref(`cashfreeOrders/${orderId}`);const snap=await orderRef.get();
+  if(!snap.exists())return send(res,200,{success:true,ignored:true,reason:'Order not found'});
+  const order=snap.val()||{};const now=Date.now();
+  if(paymentStatus!=='SUCCESS'){
+   if(FAILED_STATUSES.has(paymentStatus)){
+    await Promise.all([
+     orderRef.update({status:'failed',cashfreeStatus:paymentStatus,updatedAt:now}),
+     db.ref(`utrPurchases/${order.uid}/${order.courseId}/${orderId}`).update({status:'failed',cashfreeStatus:paymentStatus,updatedAt:now})
+    ]);
+    return send(res,200,{success:true,updated:true,status:'FAILED'});
+   }
+   return send(res,200,{success:true,ignored:true,status:paymentStatus||'UNKNOWN'});
+  }
+  const amount=Number(payload?.data?.payment?.payment_amount??payload?.data?.order?.order_amount??order.amount);
   if(Math.abs(amount-Number(order.amount))>0.009)return send(res,409,{success:false,error:'Webhook amount mismatch.'});
-  const now=Date.now(),days=Number(process.env.COURSE_VALIDITY_DAYS||210),access={uid:order.uid,courseId:order.courseId,courseName:order.courseName||'Course',status:'approved',approved:true,verified:true,paid:true,paymentMethod:'cashfree',paymentProvider:'cashfree',orderId,cfPaymentId:payload?.data?.payment?.cf_payment_id||null,amount,currency:'INR',approvedAt:now,createdAt:order.createdAt||now,updatedAt:now,expiresAt:now+days*86400000,validityDays:days};
-  await Promise.all([ref.update({status:'paid',cashfreeStatus:'PAID',paidAt:now,updatedAt:now}),db.ref(`courseAccess/${order.uid}/${order.courseId}`).set(access),db.ref(`utrPurchases/${order.uid}/${order.courseId}/${orderId}`).update({...access,status:'verified',purchaseId:orderId})]);
+  const days=Number(process.env.COURSE_VALIDITY_DAYS||210);
+  const access={uid:order.uid,courseId:order.courseId,courseName:order.courseName||'Course',status:'approved',approved:true,verified:true,paid:true,paymentMethod:'cashfree',paymentProvider:'cashfree',orderId,cfPaymentId:payload?.data?.payment?.cf_payment_id||null,amount,originalAmount:Number(order.originalAmount??amount),discountAmount:Number(order.discountAmount||0),couponCode:String(order.couponCode||''),currency:'INR',approvedAt:now,createdAt:order.createdAt||now,updatedAt:now,expiresAt:now+days*86400000,validityDays:days};
+  await Promise.all([
+   orderRef.update({status:'paid',cashfreeStatus:'PAID',paidAt:now,updatedAt:now}),
+   db.ref(`courseAccess/${order.uid}/${order.courseId}`).set(access),
+   db.ref(`utrPurchases/${order.uid}/${order.courseId}/${orderId}`).update({...access,status:'verified',purchaseId:orderId}),
+   db.ref(`userPurchaseIndex/${order.uid}/${order.courseId}`).set({purchaseId:orderId,updatedAt:now})
+  ]);
   return send(res,200,{success:true});
  }catch(e){console.error('[Cashfree webhook]',e.message||e);return send(res,500,{success:false,error:e.message||'Webhook failed.'});}
 };

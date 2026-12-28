@@ -1,25 +1,30 @@
+
+/* Embedded from js/admin-script-044.js */
+
 (function(){
-  const blockedKeys = new Set(['c','u','s','p','a']);
-  const isEditable = el => el && /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName);
-  document.addEventListener('contextmenu', e => e.preventDefault(), {capture:true});
-  document.addEventListener('selectstart', e => e.preventDefault(), {capture:true});
-  document.addEventListener('dragstart', e => e.preventDefault(), {capture:true});
-  document.addEventListener('copy', e => e.preventDefault(), {capture:true});
-  document.addEventListener('cut', e => e.preventDefault(), {capture:true});
-  document.addEventListener('keydown', e => {
-    const key = String(e.key || '').toLowerCase();
-    if ((e.ctrlKey || e.metaKey) && blockedKeys.has(key)) { e.preventDefault(); e.stopPropagation(); return false; }
-    if (e.key === 'F12' || (e.ctrlKey && e.shiftKey && ['i','j','c'].includes(key))) { e.preventDefault(); e.stopPropagation(); return false; }
-  }, {capture:true});
-  document.addEventListener('dragover', e => e.preventDefault(), {capture:true});
-  window.addEventListener('offline', () => {
-    const ov=document.getElementById('appProtectionOverlay');
-    const title=document.getElementById('appProtectionTitle');
-    const msg=document.getElementById('appProtectionMessage');
-    if(ov){ title.textContent='No Internet Connection'; msg.textContent='Please check your internet connection and try again.'; ov.classList.add('show'); ov.setAttribute('aria-hidden','false'); }
+ const links=[
+  {key:'help',label:'Help',href:'help-campus-admin.html',icon:'fa-circle-question'},
+  {key:'how-to-use',label:'How to Use',href:'how-to-use.html',icon:'fa-book-open'},
+  {key:'policy',label:'Policy',href:'policy-campus-admin.html',icon:'fa-shield-halved'}
+ ];
+ function addLinks(){
+  const menu=document.getElementById('deHomeHamburgerMenu');
+  if(!menu)return;
+  const profile=menu.querySelector('button[data-de-menu-mode="profile"]');
+  if(!profile)return;
+  let group=menu.querySelector('#deAdminHelpPolicyLinks');
+  if(!group){group=document.createElement('div');group.id='deAdminHelpPolicyLinks';group.style.cssText='display:flex;flex-direction:column;align-items:stretch;width:100%;min-width:0;flex:0 0 auto;';profile.insertAdjacentElement('afterend',group);}
+  links.forEach(item=>{
+   let a=group.querySelector('[data-de-extra-link="'+item.key+'"]');
+   if(!a){a=document.createElement('a');a.className='de-drawer-extra-link';a.setAttribute('data-de-extra-link',item.key);a.href=item.href;a.innerHTML='<i class="fa-solid '+item.icon+'" aria-hidden="true"></i><span>'+item.label+'</span>';group.appendChild(a);}
   });
-  window.addEventListener('online', () => {
-    const ov=document.getElementById('appProtectionOverlay');
-    if(ov){ ov.classList.remove('show'); ov.setAttribute('aria-hidden','true'); }
-  });
+  // Keep links immediately below My Profile and above Logout, even if the drawer is rebuilt.
+  if(group.previousElementSibling!==profile)profile.insertAdjacentElement('afterend',group);
+ }
+ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',addLinks);else addLinks();
+ [200,600,1200,2200].forEach(t=>setTimeout(addLinks,t));
+ const observer=new MutationObserver(()=>addLinks());
+ function watch(){const menu=document.getElementById('deHomeHamburgerMenu');if(menu)observer.observe(menu,{childList:true,subtree:true});}
+ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',watch);else watch();
 })();
+

@@ -1,8 +1,9 @@
+
+/* Embedded from js/admin-script-026.js */
+
 (function(){
- setInterval(function(){
-   var b=document.getElementById('deCRValidityBanner');if(!b||!b.isConnected)return;
-   var state=b.querySelector('.decr-validity-state');if(!state)return;
-   var match=(state.textContent||'').match(/^(\d+) day(s)? remaining$/);
-   if(match&&window.__deCourseValidityExpiry){var left=Math.max(0,Math.ceil((window.__deCourseValidityExpiry-Date.now())/86400000));state.textContent=left?left+' day'+(left===1?'':'s')+' remaining':'EXPIRED';b.classList.toggle('expired',left===0);}
- },60000);
+ function fix(){['courseCouponsEditor','courseSemesterChoices'].forEach(id=>{const el=document.getElementById(id);if(!el)return;el.style.setProperty('scroll-behavior','auto','important');el.style.setProperty('scroll-snap-type','none','important');});}
+ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',fix,{once:true});else fix();
+ window.addEventListener('load',fix,{once:true});
 })();
+

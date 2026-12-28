@@ -1,87 +1,29 @@
+
+/* Embedded from js/admin-script-022.js */
+
 (function(){
- 'use strict';
- const $=id=>document.getElementById(id);
- let handling=false, courseHistoryGuard=false;
- const activePage=()=>document.querySelector('.page.active-page')?.id||'homePage';
- const shell=()=> $('deCourseShell');
- const shellOpen=()=>{const x=shell();return !!(x&&x.classList.contains('de-open')&&getComputedStyle(x).display!=='none');};
- const playerOpen=()=>{const x=$('deCRPlayer');return !!(shellOpen()&&x&&!x.classList.contains('decr-hidden')&&getComputedStyle(x).display!=='none');};
- const detailOpen=()=>{const x=$('deFirebaseCourseDetail');return !!(x&&x.classList.contains('show'));};
- function qrOpen(){const x=$('paymentOverlay');return !!(x&&(x.getAttribute('aria-hidden')==='false'||(getComputedStyle(x).display!=='none'&&getComputedStyle(x).visibility!=='hidden')));}
- function stepBack(){
-  if(handling)return true; handling=true;
-  try{
-   if(qrOpen()){const b=$('paymentClose');if(b)b.click();else{$('paymentOverlay').style.display='none';$('paymentOverlay').setAttribute('aria-hidden','true');}return true;}
-   const preview=$('deQrPreview')||$('deQRPreview');if(preview&&preview.classList.contains('is-open')){preview.classList.remove('is-open');preview.setAttribute('aria-hidden','true');return true;}
-   if(detailOpen()){const b=$('deFcdBack');if(b)b.click();else $('deFirebaseCourseDetail').classList.remove('show');return true;}
-   if(shellOpen()){
-    // The reader's original module-scoped handler knows the exact subject, PDF and video state.
-    if(typeof window.deCRGoBack==='function'){window.deCRGoBack();return true;}
-    return true;
-   }
-   const page=activePage();
-   if(page==='importantQuestionsPage'&&typeof window.iqNavigateBack==='function'){window.iqNavigateBack();return true;}
-   if((page==='sortNotesPage'||page==='shortNotesPage')&&typeof window.deShortNotesGoBack==='function'){
-    if(window.deShortNotesGoBack())return true;
-   }
-   if(page==='testRunnerPage'){window.navigateTo?.('testSeriesPage',false);return true;}
-   if(page==='testSeriesPage'&&typeof window.deTsGoBack==='function'&&window.__deTsPathHasFolder?.()){window.deTsGoBack();return true;}
-   if(page!=='homePage'){
-    if(history.state&&history.state.pageId){history.back();return true;}
-    window.navigateTo?.('homePage',false);return true;
-   }
-   return false;
-  } finally {setTimeout(()=>{handling=false;},80);}
+ const ids=[['courseCouponsEditor','Coupon codes'],['courseSemesterChoices','Semesters']];
+ function setup(id,title){
+  const el=document.getElementById(id);if(!el||!el.parentElement)return;
+  // Remove every duplicate bar for this slider, keeping at most one and moving it immediately before the list.
+  const all=[...el.parentElement.querySelectorAll(':scope > .de-course-slider-controls')];
+  let bar=all.shift()||null;all.forEach(x=>x.remove());
+  if(!bar){bar=document.createElement('div');bar.className='de-course-slider-controls';}
+  bar.dataset.sliderFor=id;
+  if(!bar.querySelector('.de-slider-label')){bar.innerHTML='';const label=document.createElement('span');label.className='de-slider-label';bar.appendChild(label);}
+  const label=bar.querySelector('.de-slider-label');label.textContent=title+' · swipe or use arrows';
+  let prev=bar.querySelector('[data-slider-prev]'),next=bar.querySelector('[data-slider-next]');
+  if(!prev){prev=document.createElement('button');prev.type='button';prev.dataset.sliderPrev='1';prev.textContent='‹ Prev';prev.setAttribute('aria-label','Previous '+title);bar.appendChild(prev);}
+  if(!next){next=document.createElement('button');next.type='button';next.dataset.sliderNext='1';next.textContent='Next ›';next.setAttribute('aria-label','Next '+title);bar.appendChild(next);}
+  prev.onclick=()=>el.scrollBy({left:-Math.max(145,el.clientWidth*.75),behavior:'smooth'});
+  next.onclick=()=>el.scrollBy({left:Math.max(145,el.clientWidth*.75),behavior:'smooth'});
+  if(el.previousElementSibling!==bar)el.parentElement.insertBefore(bar,el);
+  el.style.setProperty('scrollbar-width','thin','important');
+  if(!el.dataset.finalDragSlider){el.dataset.finalDragSlider='1';let down=false,start=0,left=0,moved=false;el.addEventListener('pointerdown',e=>{if(e.pointerType==='mouse'&&e.button!==0)return;down=true;start=e.clientX;left=el.scrollLeft;moved=false;},{passive:true});el.addEventListener('pointermove',e=>{if(!down)return;const dx=e.clientX-start;if(Math.abs(dx)>5)moved=true;if(moved)el.scrollLeft=left-dx;},{passive:true});['pointerup','pointercancel','pointerleave'].forEach(t=>el.addEventListener(t,()=>down=false,{passive:true}));}
+  [...el.children].forEach(c=>{if(id==='courseCouponsEditor'&&(c.classList.contains('course-coupon-option')||c.classList.contains('course-coupon-add-card'))){c.style.setProperty('flex','0 0 145px','important');c.style.setProperty('width','145px','important');c.style.setProperty('min-width','145px','important');c.style.setProperty('max-width','145px','important');c.style.setProperty('writing-mode','horizontal-tb','important');}else if(id==='courseSemesterChoices'&&c.tagName==='LABEL'){c.style.setProperty('flex','0 0 125px','important');c.style.setProperty('width','125px','important');c.style.setProperty('min-width','125px','important');c.style.setProperty('max-width','125px','important');}});
  }
- window.__deUnifiedBack=stepBack;
- window.goBack=stepBack;
- // Catch both top-bar buttons before older inline/delegated handlers.
- document.addEventListener('click',function(e){
-  const b=e.target.closest('#deCRBack');
-  if(!b)return;
-  e.preventDefault();e.stopPropagation();e.stopImmediatePropagation();
-  if(typeof window.deCRGoBack==='function')window.deCRGoBack();
- },true);
- // App's global back arrow.
- document.addEventListener('click',function(e){const b=e.target.closest('#headerBackBtn');if(!b)return;e.preventDefault();e.stopPropagation();e.stopImmediatePropagation();const readerShell=document.getElementById('deCourseShell');if(readerShell&&readerShell.classList.contains('de-open')&&typeof window.deCRGoBack==='function')window.deCRGoBack();else stepBack();},true);
- // Add a browser/Android Back history layer when Course Details opens.
- const detailRoot=$('deFirebaseCourseDetail');
- if(detailRoot){
-  let detailWas=false;
-  new MutationObserver(()=>{
-   const now=detailOpen();
-   if(now&&!detailWas)history.pushState({__deCourseDetailBackLayer:true},'',location.href);
-   detailWas=now;
-  }).observe(detailRoot,{attributes:true,attributeFilter:['class','style','aria-hidden']});
- }
- // Give the course reader a browser-history layer when it opens. Re-arm it after each
- // browser/Android Back so one press moves one internal reader level, not to Home.
- const x=shell();
- if(x){
-  let was=false;
-  new MutationObserver(()=>{
-   const now=shellOpen();
-   if(now&&!was){history.pushState({__deCourseBackLayer:true},'',location.href);courseHistoryGuard=true;}
-   was=now;
-  }).observe(x,{attributes:true,attributeFilter:['class','style']});
- }
- window.addEventListener('popstate',function(e){
-  if(qrOpen()||detailOpen()||shellOpen()){
-   e.stopImmediatePropagation();e.preventDefault();
-   if(shellOpen())history.pushState({__deCourseBackLayer:true},'',location.href);
-   stepBack();return;
-  }
-  const page=activePage();
-  if(page==='importantQuestionsPage'){
-   const reader=$('iqAppReader'),crumb=$('iqAppCrumbs');
-   if((reader&&!reader.hidden)||(crumb&&crumb.textContent.trim())){e.stopImmediatePropagation();e.preventDefault();history.pushState({__deIQBackLayer:true},'',location.href);stepBack();}
-  }else if((page==='sortNotesPage'||page==='shortNotesPage')&&typeof window.deShortNotesGoBack==='function'){
-   e.stopImmediatePropagation();e.preventDefault();history.pushState({__deSNBackLayer:true},'',location.href);stepBack();
-  }else if(page==='testSeriesPage'&&window.__deTsPathHasFolder?.()){
-   e.stopImmediatePropagation();e.preventDefault();history.pushState({__deTSBackLayer:true},'',location.href);stepBack();
-  }else if(page==='testRunnerPage'){
-   e.stopImmediatePropagation();e.preventDefault();stepBack();
-  }
- },true);
- document.addEventListener('keydown',function(e){if(e.key==='Escape'&&stepBack()){e.preventDefault();e.stopPropagation();}},true);
+ let busy=false;function apply(){if(busy)return;busy=true;try{ids.forEach(([id,title])=>setup(id,title));}finally{busy=false;}}
+ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',apply,{once:true});else apply();
+ let queued=false;const ob=new MutationObserver(()=>{if(queued)return;queued=true;requestAnimationFrame(()=>{queued=false;apply();});});ob.observe(document.documentElement,{childList:true,subtree:true});window.addEventListener('resize',apply,{passive:true});
 })();
+

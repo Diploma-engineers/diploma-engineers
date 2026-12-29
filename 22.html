@@ -5123,17 +5123,24 @@ const firebaseConfig = {
   // Public profile-name lookup used only to personalize the referral onboarding screen.
   window.__deGetReferralProfileName = async function(uid){
     if(!uid || !/^[A-Za-z0-9_-]{10,128}$/.test(String(uid))) return "";
-    try{
-      const paths = ["users/" + String(uid), "studentProfiles/" + String(uid), "students/" + String(uid)];
+    const cleanUid = String(uid);
+    // Referral links may have been created by accounts in either of the two
+    // Diploma Engineers Firebase projects. Search both databases and common
+    // public student profile nodes before showing the generic referral label.
+    const databases = [db, newsDb];
+    const paths = ["users/"+cleanUid, "studentProfiles/"+cleanUid, "students/"+cleanUid, "profiles/"+cleanUid];
+    for (const database of databases) {
       for (const path of paths) {
-        const snap = await get(ref(db, path));
-        if (!snap.exists()) continue;
-        const data = snap.val() || {};
-        const name = String(data.name || data.fullName || data.displayName || data.profileName || "").trim();
-        if (name) return name;
+        try {
+          const snap = await get(ref(database, path));
+          if (!snap.exists()) continue;
+          const data = snap.val() || {};
+          const name = String(data.name || data.fullName || data.displayName || data.profileName || data.username || "").trim();
+          if (name) return name;
+        } catch(error) { console.warn("Referral name lookup skipped:", path, error?.code || error); }
       }
-      return "";
-    }catch(error){ console.warn("Referral profile name could not be loaded:", error); return ""; }
+    }
+    return "";
   };
   const provider = new GoogleAuthProvider();
 
@@ -5748,8 +5755,21 @@ window.addEventListener('DOMContentLoaded', () => {
             const referralData = { uid: cred.user.uid, name, email, createdAt: Date.now(), source: "invite-link", rewardCoins: 50 };
             await set(ref(db, "referrals/" + referrerUid + "/" + cred.user.uid), referralData);
             await update(ref(db, "users/" + cred.user.uid), { referredBy: referrerUid });
-            const referralAward = await runTransaction(ref(db, "referralCoinAwards/" + referrerUid + "/" + cred.user.uid), current => current || { uid: cred.user.uid, coins: 50, createdAt: Date.now(), source: "successful_referral" });
-            if (referralAward.committed) await runTransaction(ref(db, "users/" + referrerUid + "/coins"), current => (Number(current) || 0) + 50);
+            // Award exactly once, atomically with the inviter's coin balance.
+            // Keeping the award marker inside the same user transaction avoids
+            // a marker being saved without the corresponding +50 coin credit.
+            const inviterRef = ref(db, "users/" + referrerUid);
+            const awardTime = Date.now();
+            const inviterAward = await runTransaction(inviterRef, current => {
+              if (!current || typeof current !== "object") return;
+              const awards = current.referralAwards && typeof current.referralAwards === "object" ? current.referralAwards : {};
+              if (awards[cred.user.uid]) return;
+              return { ...current, coins: (Number(current.coins) || 0) + 50,
+                referralAwards: { ...awards, [cred.user.uid]: { uid: cred.user.uid, coins: 50, createdAt: awardTime, source: "successful_referral" } } };
+            });
+            if (inviterAward.committed) {
+              await set(ref(db, "referralCoinAwards/" + referrerUid + "/" + cred.user.uid), { uid: cred.user.uid, coins: 50, createdAt: awardTime, source: "successful_referral" });
+            }
             try{sessionStorage.removeItem("de_pending_referral_uid");localStorage.removeItem("de_pending_referral_uid")}catch(e){}
           }
         } catch (referralError) {
@@ -5802,8 +5822,18 @@ window.addEventListener('DOMContentLoaded', () => {
             const referralData = { uid: result.user.uid, name: result.user.displayName || "Google User", email: result.user.email || "", createdAt: Date.now(), source: "invite-link", rewardCoins: 50 };
             await set(ref(db, "referrals/" + referrerUid + "/" + result.user.uid), referralData);
             await update(ref(db, "users/" + result.user.uid), { referredBy: referrerUid });
-            const referralAward = await runTransaction(ref(db, "referralCoinAwards/" + referrerUid + "/" + result.user.uid), current => current || { uid: result.user.uid, coins: 50, createdAt: Date.now(), source: "successful_referral" });
-            if (referralAward.committed) await runTransaction(ref(db, "users/" + referrerUid + "/coins"), current => (Number(current) || 0) + 50);
+            const awardTime = Date.now();
+            const inviterAward = await runTransaction(ref(db, "users/" + referrerUid), current => {
+              if (!current || typeof current !== "object") return;
+              const awards = current.referralAwards && typeof current.referralAwards === "object" ? current.referralAwards : {};
+              if (awards[result.user.uid]) return;
+              return { ...current, coins: (Number(current.coins) || 0) + 50,
+                referralAwards: { ...awards, [result.user.uid]: { uid: result.user.uid, coins: 50, createdAt: awardTime, source: "successful_referral" } } };
+            });
+            if (inviterAward.committed) {
+              await set(ref(db, "referralCoinAwards/" + referrerUid + "/" + result.user.uid), { uid: result.user.uid, coins: 50, createdAt: awardTime, source: "successful_referral" });
+            }
+            try{sessionStorage.removeItem("de_pending_referral_uid");localStorage.removeItem("de_pending_referral_uid")}catch(_){}
           }
         } catch (referralError) {
           console.warn("[Diploma Engineers] Google referral attribution could not be saved:", referralError);
@@ -5840,6 +5870,9 @@ window.addEventListener('DOMContentLoaded', () => {
     }
     try {
       if (user) {
+        // A restored/created account goes straight to Home after the startup loader.
+        const onboarding = document.getElementById("deOnboarding");
+        if (onboarding) { onboarding.hidden = true; onboarding.setAttribute("aria-hidden", "true"); onboarding.style.setProperty("display", "none", "important"); }
         document.body.classList.add("de-authenticated");
         document.body.classList.remove("de-auth-pending");
         // Always create a usable profile immediately from Firebase Auth.
@@ -5905,6 +5938,9 @@ window.addEventListener('DOMContentLoaded', () => {
         loadStreak(user.uid);
         startCoinUsageTracker(user.uid);
       } else {
+        // No Firebase account/session: always return to the first onboarding slide.
+        const onboarding = document.getElementById("deOnboarding");
+        if (onboarding) { onboarding.hidden = false; onboarding.removeAttribute("aria-hidden"); onboarding.style.removeProperty("display"); if (typeof window.__deResetOnboarding === "function") window.__deResetOnboarding(); }
         document.body.classList.remove("de-authenticated");
         document.body.classList.remove("de-auth-pending");
         if (userProfileListener) {
@@ -5914,7 +5950,20 @@ window.addEventListener('DOMContentLoaded', () => {
         if (usageTimerInterval) clearInterval(usageTimerInterval);
         currentUserData = {};
         document.getElementById("app").style.display = "none";
-        document.getElementById("authPage").style.display = "flex";
+        // A visitor without a Firebase session must see the onboarding slider first.
+        // The login/register form is opened only by the final onboarding button or Skip.
+        const authScreen = document.getElementById("authPage");
+        if (authScreen) {
+          authScreen.hidden = true;
+          authScreen.setAttribute("aria-hidden", "true");
+          authScreen.style.setProperty("display", "none", "important");
+        }
+        if (onboarding) {
+          onboarding.hidden = false;
+          onboarding.removeAttribute("aria-hidden");
+          onboarding.style.setProperty("display", "flex", "important");
+          if (typeof window.__deResetOnboarding === "function") window.__deResetOnboarding();
+        }
         document.body.classList.remove("de-auth-pending");
         if (window.__deFinishStartupLoader) window.__deFinishStartupLoader();
       }
@@ -6234,10 +6283,15 @@ window.addEventListener('DOMContentLoaded', () => {
     }
   };
 
+  // Personal referral URL format: /app.html?ref=FIREBASE_AUTH_UID
+  // Every logged-in student gets their own UID in the link; never use a fixed sample UID.
   function getPersonalInviteUrl() {
     const user = auth.currentUser;
-    return user ? `https://diplomaengineers.vercel.app/app.html?ref=${encodeURIComponent(user.uid)}` : "https://diplomaengineers.vercel.app/app.html";
+    const base = "https://diplomaengineers.vercel.app/app.html";
+    if (!user || !user.uid) return base;
+    return `${base}?ref=${encodeURIComponent(user.uid)}`;
   }
+  window.getPersonalInviteUrl = getPersonalInviteUrl;
   window.copyInviteLink = async function() {
     const user = auth.currentUser;
     if (!user) { alert("Please login first."); return; }
@@ -6266,7 +6320,7 @@ window.addEventListener('DOMContentLoaded', () => {
   window.shareReferralLink = window.shareInviteStatus;
   window.loadInviteRewards = async function() {
     const user=auth.currentUser, link=document.getElementById("deInviteUrl");
-    if(link)link.value=user?getPersonalInviteUrl():"https://diplomaengineers.vercel.app/app.html";
+    if(link) link.value = user && user.uid ? `${"https://diplomaengineers.vercel.app/app.html"}?ref=${encodeURIComponent(user.uid)}` : "https://diplomaengineers.vercel.app/app.html";
     // Sequential coin targets: Level 1 = 2,000; Level 2 = 4,000; Level 3 = 8,000; then double each level.
     const levels=Array.from({length:50},(_,i)=>2000*Math.pow(2,i));
     const levelList=document.getElementById("deInviteLevelList");
@@ -14996,6 +15050,7 @@ window.drawerNavigate=function(page){
   const skip=document.getElementById('deSkip');
   let current=0,startX=0,startY=0,dragging=false;
   const storageKey='de_promotional_onboarding_skipped_session_v2';
+  try{sessionStorage.removeItem(storageKey)}catch(e){}
   // The old build permanently hid onboarding after one visit. Ignore that old
   // localStorage flag so the promotional slides reliably appear before login.
   try{localStorage.removeItem('de_promotional_onboarding_seen_v1')}catch(e){}
@@ -15022,7 +15077,6 @@ window.drawerNavigate=function(page){
     loadInviter();
   }
   function openLogin(){
-    try{sessionStorage.setItem(storageKey,'1')}catch(e){}
     const auth=document.getElementById('authPage');
     // Hide the onboarding with both the hidden attribute and an important
     // inline display rule so later responsive CSS cannot keep it over auth.
@@ -15080,10 +15134,12 @@ window.drawerNavigate=function(page){
     root.style.display='none';
     root.setAttribute('aria-hidden','true');
   }else{
-    let skippedThisSession=false;
-    try{skippedThisSession=sessionStorage.getItem(storageKey)==='1'}catch(e){}
-    root.style.display=skippedThisSession?'none':'flex';
-    root.setAttribute('aria-hidden',skippedThisSession?'true':'false');
+    // No authenticated Firebase session: always start from slide 1 on refresh/back.
+    root.hidden=false;
+    root.style.setProperty('display','flex','important');
+    root.setAttribute('aria-hidden','false');
+    const auth=document.getElementById('authPage');
+    if(auth){auth.hidden=true;auth.setAttribute('aria-hidden','true');auth.style.setProperty('display','none','important');}
   }
   const observer=new MutationObserver(()=>{
     if(document.body.classList.contains('de-authenticated')){
@@ -15093,6 +15149,7 @@ window.drawerNavigate=function(page){
   });
   observer.observe(document.body,{attributes:true,attributeFilter:['class']});
   show(0,1);
+  window.__deResetOnboarding = function(){ current=0; show(0,1); };
 })();
 </script>
 

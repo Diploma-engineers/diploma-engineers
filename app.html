@@ -4799,7 +4799,7 @@ onValue(ref(db,&quot;branchSubjectMaster/newCatalog&quot;),snap=&gt;{
    <p class="invite-subtitle">Invite friends to join Diploma Engineers</p>
    <div class="invite-url-row"><input id="deInviteUrl" readonly value="https://diplomaengineers.vercel.app/app.html"><button class="invite-copy" type="button" onclick="copyInviteLink()"><i class="far fa-copy"></i> Copy</button></div>
    <div class="invite-actions"><button class="invite-action" type="button" onclick="shareInviteStatus()"><i class="fas fa-bullhorn"></i> WA Status</button><button class="invite-action" type="button" onclick="shareInviteWhatsApp()"><i class="fab fa-whatsapp"></i> Share on WhatsApp</button></div>
-   <details class="invite-how"><summary>How to Refer ? <i class="fas fa-chevron-down" style="float:right"></i></summary><p>1. Copy or share your personal invite link.<br>2. Your friend opens the link and creates a new account.<br>3. Once the invite is recorded, their name appears in your referral list.<br><b>🎁 Referral Reward:</b> आपकी referral link से कोई नया student सफलतापूर्वक register करता है, तो आपकी link से जुड़े account में <b>50 Coins</b> जोड़े जाएंगे।</p></details>
+   <details class="invite-how"><summary>How to Refer ? <i class="fas fa-chevron-down" style="float:right"></i></summary><p>1. Copy or share your personal invite link.<br>2. Your friend opens the link and creates a new account.<br>3. Once the invite is recorded, their name appears in your referral list.<br><b>🎁 Referral Reward:</b> आपकी referral link से कोई नया student सफलतापूर्वक register करता है, तो नए student के सफल registration पर referral record बनेगा; 50 Coins का credit सुरक्षित server-side processing से होगा।</p></details>
   </section>
   <button type="button" class="de-invite-summary-card" onclick="navigateTo('leaderboardPage');setTimeout(()=>switchCoinDashboardTab('rewards'),0)" aria-label="Open My Rewards">
    <div class="de-invite-summary-top"><span><i class="fas fa-users"></i> MY REWARDS</span><i class="fas fa-chevron-right"></i></div>
@@ -5120,32 +5120,24 @@ const firebaseConfig = {
   const app = initializeApp(firebaseConfig);
   const auth = getAuth(app);
   const db = getDatabase(app);
-  // Public profile-name lookup used only to personalize the referral onboarding screen.
+  // Only the display name is public; private student profile data remains protected.
   window.__deGetReferralProfileName = async function(uid){
     if(!uid || !/^[A-Za-z0-9_-]{10,128}$/.test(String(uid))) return "";
-    const cleanUid = String(uid);
-    // Referral links may have been created by accounts in either of the two
-    // Diploma Engineers Firebase projects. Search both databases and common
-    // public student profile nodes before showing the generic referral label.
-    const databases = [db, newsDb];
-    const paths = ["users/"+cleanUid, "studentProfiles/"+cleanUid, "students/"+cleanUid, "profiles/"+cleanUid];
-    for (const database of databases) {
-      for (const path of paths) {
-        try {
-          const snap = await get(ref(database, path));
-          if (!snap.exists()) continue;
-          const data = snap.val() || {};
-          const name = String(data.name || data.fullName || data.displayName || data.profileName || data.username || "").trim();
-          if (name) return name;
-        } catch(error) { console.warn("Referral name lookup skipped:", path, error?.code || error); }
-      }
-    }
-    return "";
+    try { const snap = await get(ref(db, "publicReferralProfiles/" + String(uid))); return snap.exists() ? String(snap.val()?.name || "").trim() : ""; }
+    catch(error) { console.warn("Referral name lookup failed:", error?.code || error); return ""; }
   };
   const provider = new GoogleAuthProvider();
 
   const newsApp = initializeApp(newsFirebaseConfig, "newsApp");
   const newsDb = getDatabase(newsApp);
+
+  async function syncOwnReferralPublicProfile(user, profile){
+    if(!user?.uid) return;
+    const name=String(profile?.name || user.displayName || user.email?.split("@")[0] || "Diploma Engineers User").trim().slice(0,80);
+    if(name) try{await set(ref(db,"publicReferralProfiles/"+user.uid),{name,updatedAt:Date.now()});}catch(e){console.warn("Public referral profile save failed:",e?.code||e);}
+  }
+  // Preserve referral attribution across refreshes and the login/signup screen.
+  try{const incomingRef=new URLSearchParams(location.search).get("ref");if(incomingRef&&/^[A-Za-z0-9_-]{10,128}$/.test(incomingRef)){sessionStorage.setItem("de_pending_referral_uid",incomingRef);localStorage.setItem("de_pending_referral_uid",incomingRef);}}catch(_){}
 
   let isRegister = false;
   let isEditingProfile = false;
@@ -5751,29 +5743,15 @@ window.addEventListener('DOMContentLoaded', () => {
         });
         try {
           const referrerUid = new URLSearchParams(window.location.search).get("ref") || (()=>{try{return sessionStorage.getItem("de_pending_referral_uid")||localStorage.getItem("de_pending_referral_uid")}catch(e){return ""}})();
-          if (referrerUid && referrerUid !== cred.user.uid && /^[A-Za-z0-9_-]{10,128}$/.test(referrerUid)) {
-            const referralData = { uid: cred.user.uid, name, email, createdAt: Date.now(), source: "invite-link", rewardCoins: 50 };
-            await set(ref(db, "referrals/" + referrerUid + "/" + cred.user.uid), referralData);
-            await update(ref(db, "users/" + cred.user.uid), { referredBy: referrerUid });
-            // Award exactly once, atomically with the inviter's coin balance.
-            // Keeping the award marker inside the same user transaction avoids
-            // a marker being saved without the corresponding +50 coin credit.
-            const inviterRef = ref(db, "users/" + referrerUid);
-            const awardTime = Date.now();
-            const inviterAward = await runTransaction(inviterRef, current => {
-              if (!current || typeof current !== "object") return;
-              const awards = current.referralAwards && typeof current.referralAwards === "object" ? current.referralAwards : {};
-              if (awards[cred.user.uid]) return;
-              return { ...current, coins: (Number(current.coins) || 0) + 50,
-                referralAwards: { ...awards, [cred.user.uid]: { uid: cred.user.uid, coins: 50, createdAt: awardTime, source: "successful_referral" } } };
-            });
-            if (inviterAward.committed) {
-              await set(ref(db, "referralCoinAwards/" + referrerUid + "/" + cred.user.uid), { uid: cred.user.uid, coins: 50, createdAt: awardTime, source: "successful_referral" });
-            }
-            try{sessionStorage.removeItem("de_pending_referral_uid");localStorage.removeItem("de_pending_referral_uid")}catch(e){}
+          await syncOwnReferralPublicProfile(cred.user, { name });
+          if(referrerUid && referrerUid !== cred.user.uid && /^[A-Za-z0-9_-]{10,128}$/.test(referrerUid)){
+            await set(ref(db,"referrals/"+referrerUid+"/"+cred.user.uid),{uid:cred.user.uid,name,email,createdAt:Date.now(),source:"invite-link",rewardCoins:50,rewardStatus:"pending"});
+            await update(ref(db,"users/"+cred.user.uid),{referredBy:referrerUid});
+            try{sessionStorage.removeItem("de_pending_referral_uid");localStorage.removeItem("de_pending_referral_uid")}catch(_){}
           }
-        } catch (referralError) {
-          console.warn("[Diploma Engineers] Referral attribution could not be saved:", referralError);
+        } catch(referralError) {
+          console.error("[Diploma Engineers] Referral attribution could not be saved:",referralError);
+          showAuthNotice("Account बन गया है, लेकिन referral record सेव नहीं हुआ। Firebase Rules में referral permissions अपडेट करें।","warning","Referral save pending");
         }
         showAuthNotice("Your registration is complete. Your account is ready to use.", "success", "Registration complete");
       } else {
@@ -5825,26 +5803,16 @@ window.addEventListener('DOMContentLoaded', () => {
           college: "", enrollment: "", address: "", semester: "", profilePic: ""
         });
         try {
-          const referrerUid = new URLSearchParams(window.location.search).get("ref");
-          if (referrerUid && referrerUid !== result.user.uid && /^[A-Za-z0-9_-]{10,128}$/.test(referrerUid)) {
-            const referralData = { uid: result.user.uid, name: result.user.displayName || "Google User", email: result.user.email || "", createdAt: Date.now(), source: "invite-link", rewardCoins: 50 };
-            await set(ref(db, "referrals/" + referrerUid + "/" + result.user.uid), referralData);
-            await update(ref(db, "users/" + result.user.uid), { referredBy: referrerUid });
-            const awardTime = Date.now();
-            const inviterAward = await runTransaction(ref(db, "users/" + referrerUid), current => {
-              if (!current || typeof current !== "object") return;
-              const awards = current.referralAwards && typeof current.referralAwards === "object" ? current.referralAwards : {};
-              if (awards[result.user.uid]) return;
-              return { ...current, coins: (Number(current.coins) || 0) + 50,
-                referralAwards: { ...awards, [result.user.uid]: { uid: result.user.uid, coins: 50, createdAt: awardTime, source: "successful_referral" } } };
-            });
-            if (inviterAward.committed) {
-              await set(ref(db, "referralCoinAwards/" + referrerUid + "/" + result.user.uid), { uid: result.user.uid, coins: 50, createdAt: awardTime, source: "successful_referral" });
-            }
+          const referrerUid = new URLSearchParams(window.location.search).get("ref") || (()=>{try{return sessionStorage.getItem("de_pending_referral_uid")||localStorage.getItem("de_pending_referral_uid")}catch(e){return ""}})();
+          await syncOwnReferralPublicProfile(result.user,{name:result.user.displayName||"Google User"});
+          if(referrerUid && referrerUid !== result.user.uid && /^[A-Za-z0-9_-]{10,128}$/.test(referrerUid)){
+            await set(ref(db,"referrals/"+referrerUid+"/"+result.user.uid),{uid:result.user.uid,name:result.user.displayName||"Google User",email:result.user.email||"",createdAt:Date.now(),source:"invite-link",rewardCoins:50,rewardStatus:"pending"});
+            await update(ref(db,"users/"+result.user.uid),{referredBy:referrerUid});
             try{sessionStorage.removeItem("de_pending_referral_uid");localStorage.removeItem("de_pending_referral_uid")}catch(_){}
           }
-        } catch (referralError) {
-          console.warn("[Diploma Engineers] Google referral attribution could not be saved:", referralError);
+        } catch(referralError) {
+          console.error("[Diploma Engineers] Google referral attribution could not be saved:",referralError);
+          showAuthNotice("Google account बन गया है, लेकिन referral record सेव नहीं हुआ। Firebase Rules अपडेट करें।","warning","Referral save pending");
         }
       }
     } catch (e) {
@@ -5911,6 +5879,7 @@ window.addEventListener('DOMContentLoaded', () => {
         }
 
         const userRef = ref(db, `users/${user.uid}`);
+        let publicReferralProfileSynced = false;
         const handleProfile = (snapshot) => {
           if (snapshot.exists()) {
             currentUserData = { ...currentUserData, ...snapshot.val() };
@@ -5918,6 +5887,10 @@ window.addEventListener('DOMContentLoaded', () => {
             // Create the missing profile record once so Profile, coins and
             // leaderboard have a consistent source of truth.
             set(userRef, currentUserData).catch(err => console.warn("Profile create failed:", err));
+          }
+          if (!publicReferralProfileSynced) {
+            publicReferralProfileSynced = true;
+            syncOwnReferralPublicProfile(user, currentUserData);
           }
           updateProfileUI(currentUserData);
           renderStreakUI(currentUserData.streak || {});
@@ -6340,16 +6313,9 @@ window.addEventListener('DOMContentLoaded', () => {
     let referrals={}, totalCoins=Number(currentUserData?.coins)||0;
     if(user){
       try{
+        await syncOwnReferralPublicProfile(user,currentUserData||{});
         const refSnap=await get(ref(db,"referrals/"+user.uid));
         if(refSnap.exists())referrals=refSnap.val()||{};
-        // One-time, transaction-protected credit for referral records created before this coin update.
-        for(const referredUid of Object.keys(referrals)){
-          const awardToken=String(Date.now())+"_"+Math.random().toString(36).slice(2);
-          const award=await runTransaction(ref(db,"referralCoinAwards/"+user.uid+"/"+referredUid),current=>current||{uid:referredUid,coins:50,createdAt:Date.now(),source:"successful_referral_backfill",awardToken});
-          // Credit only the client that created the one-time award record; a successful
-          // no-op transaction on a record that already exists must never add coins again.
-          if(award.committed&&award.snapshot?.val()?.awardToken===awardToken)await runTransaction(ref(db,"users/"+user.uid+"/coins"),current=>(Number(current)||0)+50);
-        }
         const userSnap=await get(ref(db,"users/"+user.uid));
         if(userSnap.exists())totalCoins=Number(userSnap.val()?.coins)||0;
       }catch(e){console.warn("[Diploma Engineers] Could not load reward data:",e);}

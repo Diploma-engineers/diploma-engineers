@@ -1,41 +1,38 @@
-
 (function(){
  'use strict';
- if(window.__deExploreCommonHeaderIconsRepairV1)return;
- window.__deExploreCommonHeaderIconsRepairV1=true;
- function shown(el){return !!(el&&el.getClientRects&&el.getClientRects().length&&getComputedStyle(el).visibility!=='hidden'&&getComputedStyle(el).display!=='none');}
- function detailOpen(){var d=document.getElementById('deFirebaseCourseDetail');return !!(d&&d.classList.contains('show'));}
- function shellOpen(){var s=document.getElementById('deCourseShell');return !!(s&&s.classList.contains('de-open')&&!s.classList.contains('decr-hidden')&&shown(s));}
- function runBack(){
-   if(detailOpen()){
-     var d=document.getElementById('deFirebaseCourseDetail');
-     d.classList.remove('show');d.setAttribute('aria-hidden','true');
-     document.body.style.overflow='';
-     if(typeof window.navigateTo==='function')window.navigateTo('coursePage',false);
-     else {document.querySelectorAll('.page').forEach(function(p){p.classList.toggle('active-page',p.id==='coursePage');});}
-     return;
+ if(window.__deProfileNavigationSourceIsolationFinal) return;
+ window.__deProfileNavigationSourceIsolationFinal=true;
+ // Keep the router implementation intact, but make Profile navigation callable
+ // only through the explicitly bound real Profile icon.
+ var router=window.navigateTo;
+ if(typeof router!=='function') return;
+ window.__deOriginalNavigateForProfileIsolation=router;
+ window.navigateTo=function(pageId,pushToHistory){
+   if(pageId==='profilePage'){
+     if(window.__deProfileIconRoutePermit!==true){
+       console.warn('[Diploma Engineers] Profile navigation blocked: use the Profile icon.');
+       return;
+     }
    }
-   if(shellOpen()&&typeof window.deCRGoBack==='function'){window.deCRGoBack();return;}
-   if(typeof window.goBack==='function'){window.goBack();return;}
-   if(typeof window.navigateTo==='function')window.navigateTo('homePage',false);
+   return router.apply(this,arguments);
+ };
+ window.deOpenProfileFromIcon=function(event){
+   var target=event && event.target && event.target.closest ? event.target.closest('#navProfileIcon, .de-course-profile') : null;
+   if(!target) return;
+   if(event){event.preventDefault();event.stopPropagation();if(event.stopImmediatePropagation)event.stopImmediatePropagation();}
+   window.__deProfileIconRoutePermit=true;
+   try{return router.call(window,'profilePage',true);}
+   finally{window.__deProfileIconRoutePermit=false;}
+ };
+ // Ensure the primary app icon has a bounded hit area and no inherited overlay behavior.
+ var icon=document.getElementById('navProfileIcon');
+ if(icon){
+   // Keep the hit target strictly inside the visible avatar, never a stretched overlay.
+   icon.style.position='relative';icon.style.inset='auto';icon.style.left='auto';icon.style.right='auto';icon.style.top='auto';icon.style.bottom='auto';
+   icon.style.width='34px';icon.style.height='34px';icon.style.minWidth='34px';icon.style.minHeight='34px';icon.style.maxWidth='34px';icon.style.maxHeight='34px';
+   icon.style.flex='0 0 34px';icon.style.alignSelf='center';icon.style.zIndex='1';icon.style.pointerEvents='auto';icon.style.cursor='pointer';
+   icon.setAttribute('role','button');icon.setAttribute('tabindex','0');icon.setAttribute('aria-label','Open Profile');icon.onclick=window.deOpenProfileFromIcon;
+   icon.onkeydown=function(e){if(e.key==='Enter'||e.key===' '){e.preventDefault();window.deOpenProfileFromIcon(e);}};
  }
- // Window capture is intentionally used to supersede older document-capture
- // handlers that had been stopping these header clicks before their action ran.
- window.addEventListener('click',function(e){
-   var t=e.target&&e.target.closest?e.target.closest('.navbar #headerBackBtn,.navbar #headerBellBtn,.navbar .coin-btn,.navbar .streak-btn,.navbar #navProfileIcon,#deFirebaseCourseDetail .de-course-profile,#deFirebaseCourseDetail .de-course-bell,#deFirebaseCourseDetail .de-course-coins,#deFirebaseCourseDetail .de-course-streak,#deCourseShell .de-course-profile,#deCourseShell .de-course-bell,#deCourseShell .de-course-coins,#deCourseShell .de-course-streak'):null;
-   if(!t)return;
-   e.preventDefault();e.stopPropagation();if(e.stopImmediatePropagation)e.stopImmediatePropagation();
-   if(t.matches('#headerBackBtn')){runBack();return;}
-   if(t.matches('#headerBellBtn,.de-course-bell')){
-     if(typeof window.openNewsNotifications==='function')window.openNewsNotifications();
-     else if(typeof window.navigateTo==='function')window.navigateTo('updatePage',true);
-     return;
-   }
-   if(t.matches('.coin-btn,.de-course-coins')){if(typeof window.navigateTo==='function')window.navigateTo('leaderboardPage',true);return;}
-   if(t.matches('.streak-btn,.de-course-streak')){if(typeof window.openStreakModal==='function')window.openStreakModal();else{var m=document.getElementById('streakModal');if(m){m.classList.add('show');m.setAttribute('aria-hidden','false');}}return;}
-   if(t.matches('#navProfileIcon,.de-course-profile')){
-     if(typeof window.deOpenProfileFromIcon==='function')window.deOpenProfileFromIcon(e);
-     else {window.__deProfileIconRoutePermit=true;try{if(typeof window.navigateTo==='function')window.navigateTo('profilePage',true);}finally{window.__deProfileIconRoutePermit=false;}}
-   }
- },true);
+ document.querySelectorAll('.de-course-profile').forEach(function(btn){btn.onclick=window.deOpenProfileFromIcon;});
 })();

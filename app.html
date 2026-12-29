@@ -4031,9 +4031,11 @@ onValue(ref(db,&quot;branchSubjectMaster/newCatalog&quot;),snap=&gt;{
 <!-- BLOG READER -->
 <div aria-hidden="true" class="blog-reader-modal" id="blogReaderModal" onclick="if(event.target===this)closeBlogReader()">
 <div aria-modal="true" class="blog-reader-panel" onclick="event.stopPropagation()" role="dialog">
-<div id="blogReaderAppHeader" class="blog-reader-app-header" aria-label="App header"></div>
+<div class="blog-reader-head">
+<h2 id="blogReaderTitle">Blog</h2>
+<button aria-label="Close" class="blog-reader-close" id="blogReaderClose" type="button"><i class="fas fa-xmark"></i></button>
+</div>
 <div class="blog-reader-scroll">
-<h2 id="blogReaderTitle" class="blog-reader-title-inline">Blog</h2>
 <img alt="Blog cover" class="blog-reader-cover" hidden="" id="blogReaderImage" src=""/>
 <div class="blog-reader-meta" id="blogReaderMeta"></div>
 <div class="blog-reader-content" id="blogReaderContent"></div>
@@ -10010,18 +10012,6 @@ document.addEventListener('keydown',function(e){if(e.key==='Escape')closeAppDraw
     });
   }
 
-  function syncBlogReaderHeader(){
-    const slot=document.getElementById('blogReaderAppHeader');
-    const source=document.querySelector('body > .navbar') || document.querySelector('#app > .navbar') || document.querySelector('.navbar');
-    if(!slot || !source) return;
-    slot.replaceChildren();
-    const clone=source.cloneNode(true);
-    clone.classList.add('blog-reader-header-clone');
-    clone.querySelectorAll('[id]').forEach(el=>el.removeAttribute('id'));
-    clone.querySelectorAll('button').forEach(btn=>{btn.style.webkitTapHighlightColor='transparent';});
-    slot.appendChild(clone);
-  }
-
   function openBlogReader(id){
     const item=allBlogs.find(x=>x.id===id); if(!item)return;
     const title=document.getElementById('blogReaderTitle');
@@ -10040,10 +10030,9 @@ document.addEventListener('keydown',function(e){if(e.key==='Escape')closeAppDraw
       else content.textContent=raw;
     }
     window.__deBlogShare={title:blogTitle(item),image:image,url:(()=>{const u=new URL(location.href);u.searchParams.delete('newsId');u.searchParams.set('blogId',id);return u.href;})()};
-    syncBlogReaderHeader();
     readerModal.classList.add('show');readerModal.setAttribute('aria-hidden','false');document.body.style.overflow='hidden';
   }
-  window.closeBlogReader=function(){readerModal.classList.remove('show');readerModal.setAttribute('aria-hidden','true');document.getElementById('blogReaderAppHeader')?.replaceChildren();if(!allModal.classList.contains('show'))document.body.style.overflow='';};
+  window.closeBlogReader=function(){readerModal.classList.remove('show');readerModal.setAttribute('aria-hidden','true');if(!allModal.classList.contains('show'))document.body.style.overflow='';};
   window.closeAllBlogs=function(){allModal.classList.remove('show');allModal.setAttribute('aria-hidden','true');document.body.style.overflow='';};
 
   function startAuto(){
@@ -15358,41 +15347,4 @@ html:has(#app) { scroll-behavior:smooth; }
 #rewardsPage .de-reward-level-mark img,#leaderboardPage .coin-hub-panel .de-reward-level-mark img{width:48px!important;height:48px!important;max-width:48px!important;max-height:48px!important;min-width:0!important;min-height:0!important;display:block;flex:0 0 48px;object-fit:contain;border-radius:6px}
 #rewardsPage .de-gift-art.tshirt,#rewardsPage .de-gift-art.bottle,#leaderboardPage .coin-hub-panel .de-gift-art.tshirt,#leaderboardPage .coin-hub-panel .de-gift-art.bottle{overflow:hidden;background:#fff}
 @media(max-width:420px){#rewardsPage .de-gift-art img,#leaderboardPage .coin-hub-panel .de-gift-art img{width:44px!important;height:44px!important;max-width:44px!important;max-height:44px!important;flex-basis:44px}#rewardsPage .de-reward-level-mark img,#leaderboardPage .coin-hub-panel .de-reward-level-mark img{width:40px!important;height:40px!important;max-width:40px!important;max-height:40px!important;flex-basis:40px}}
-</style>
-
-
-<style id="de-blog-reader-clean-title-and-no-zoom">
-/* Blog reader is a true page: title scrolls with the article, no sticky title/close strip. */
-#blogReaderModal.blog-reader-modal{padding:0!important;align-items:stretch!important;justify-content:stretch!important;}
-#blogReaderModal .blog-reader-panel{width:100%!important;max-width:none!important;height:100dvh!important;max-height:none!important;border-radius:0!important;box-shadow:none!important;}
-#blogReaderModal .blog-reader-head{display:none!important;}
-#blogReaderModal .blog-reader-scroll{flex:1 1 auto!important;min-height:0!important;overflow-y:auto!important;overscroll-behavior:contain;padding:18px 18px 34px!important;-webkit-overflow-scrolling:touch;}
-#blogReaderModal .blog-reader-title-inline{display:block!important;margin:0 0 16px!important;padding:0!important;color:#0f172a!important;font-size:clamp(20px,4vw,27px)!important;font-weight:800!important;line-height:1.28!important;letter-spacing:-.35px!important;}
-/* Keep section movement subtle; explicitly prohibit scale/zoom transforms. */
-#app .page.active-page{animation:deSectionSlideNoZoom .28s cubic-bezier(.22,.75,.25,1) both!important;transform-origin:center!important;}
-@keyframes deSectionSlideNoZoom{from{opacity:.92;transform:translate3d(10px,5px,0) scale(1)!important}to{opacity:1;transform:translate3d(0,0,0) scale(1)!important}}
-#blogReaderModal .blog-reader-panel,#blogReaderModal .blog-reader-scroll{transform:none!important;animation:none!important;}
-@media(max-width:650px){
- #blogReaderModal .blog-reader-scroll{padding:16px 14px 30px!important;}
- #blogReaderModal .blog-reader-title-inline{font-size:21px!important;}
-}
-@media(prefers-reduced-motion:reduce){
- #app .page.active-page{animation:none!important;}
-}
-</style>
-
-
-<style id="de-blog-reader-restored-app-header">
-/* Blog reader uses the same app navigation bar as Books and other sections. */
-#blogReaderModal.blog-reader-modal{padding:0!important;align-items:stretch!important;justify-content:stretch!important;background:#f8fafc!important;backdrop-filter:none!important;}
-#blogReaderModal .blog-reader-panel{width:100%!important;max-width:none!important;height:100dvh!important;max-height:none!important;border-radius:0!important;box-shadow:none!important;display:flex!important;flex-direction:column!important;background:#f8fafc!important;}
-#blogReaderModal .blog-reader-app-header{position:sticky;top:0;z-index:20;flex:0 0 auto;background:#fff;border-bottom:1px solid #e8edf4;box-shadow:0 2px 10px rgba(15,23,42,.06);}
-#blogReaderModal .blog-reader-app-header .navbar{position:relative!important;top:auto!important;left:auto!important;right:auto!important;width:100%!important;margin:0!important;border-radius:0!important;box-shadow:none!important;}
-#blogReaderModal .blog-reader-scroll{flex:1 1 auto!important;min-height:0!important;overflow-y:auto!important;overscroll-behavior:contain;padding:18px 18px 34px!important;-webkit-overflow-scrolling:touch;transform:none!important;animation:none!important;}
-#blogReaderModal .blog-reader-title-inline{display:block!important;margin:0 0 16px!important;padding:0!important;color:#0f172a!important;font-size:clamp(20px,4vw,27px)!important;font-weight:800!important;line-height:1.28!important;}
-/* No zoom/scale transition when switching app sections or opening the blog reader. */
-#app .page.active-page{animation:deSectionSlideOnly .24s ease-out both!important;}
-@keyframes deSectionSlideOnly{from{opacity:.96;transform:translate3d(0,8px,0)}to{opacity:1;transform:translate3d(0,0,0)}}
-#blogReaderModal .blog-reader-panel,#blogReaderModal .blog-reader-scroll{transform:none!important;animation:none!important;}
-@media(max-width:600px){#blogReaderModal .blog-reader-scroll{padding:14px 13px 28px!important;}}
 </style>

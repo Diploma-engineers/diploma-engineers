@@ -3168,11 +3168,18 @@ body:not(.de-special-user) .feedback-admin-actions{display:none!important}
   </div>
 </div>
 
+
+<style id="de-auth-referral-invite-style">
+.de-auth-referral-invite{display:flex;flex-direction:column;align-items:center;gap:5px;margin:10px 0 14px;padding:10px 12px;border:1px solid #bfdbfe;border-radius:13px;background:linear-gradient(135deg,#eff6ff,#fff);text-align:center;color:#1e3a8a;font-size:12px;font-weight:700}
+.de-auth-referral-invite[hidden]{display:none!important}.de-auth-referral-line{display:flex;align-items:center;gap:6px}.de-auth-referral-line i{color:#059669}.de-auth-referral-line b{color:#1d4ed8}.de-auth-referral-proof{font-size:11px;color:#64748b;font-weight:800}
+</style>
+
 <!-- AUTH PAGE -->
 <div id="authPage" style="display:none;">
 <div class="auth-box">
 <div class="logo de-auth-brand"><img src="https://anubhavfinance.wordpress.com/wp-content/uploads/2026/12/file_000000006f848211bd9b931f0be06ee8.png" alt="Diploma Engineers Logo" loading="eager"><span>Diploma Engineers</span></div>
 <div class="de-auth-welcome">Welcome Back, Engineer!<small>Login karo aur apni padhai jaari rakho.</small></div>
+<div id="deAuthReferralInvite" class="de-auth-referral-invite" hidden><span class="de-auth-referral-line"><i class="fas fa-user-check" aria-hidden="true"></i><span>Invited by <b id="deAuthReferralName">Student</b></span></span><span class="de-auth-referral-proof">10,000+ students are joined Diploma Engineers</span></div>
 <h2 id="formTitle">Login</h2>
 <div id="registerFields" style="display:none;">
 <div class="form-group">
@@ -5123,8 +5130,15 @@ const firebaseConfig = {
   // Only the display name is public; private student profile data remains protected.
   window.__deGetReferralProfileName = async function(uid){
     if(!uid || !/^[A-Za-z0-9_-]{10,128}$/.test(String(uid))) return "";
-    try { const snap = await get(ref(db, "publicReferralProfiles/" + String(uid))); return snap.exists() ? String(snap.val()?.name || "").trim() : ""; }
-    catch(error) { console.warn("Referral name lookup failed:", error?.code || error); return ""; }
+    try {
+      const publicSnap = await get(ref(db, "publicReferralProfiles/" + String(uid)));
+      const publicName = publicSnap.exists() ? String(publicSnap.val()?.name || "").trim() : "";
+      if(publicName) return publicName;
+      // Backward-compatible fallback: older accounts may not yet have a public referral profile.
+      const userSnap = await get(ref(db, "users/" + String(uid)));
+      if(userSnap.exists()) return String(userSnap.val()?.name || userSnap.val()?.displayName || "").trim();
+      return "";
+    } catch(error) { console.warn("Referral name lookup failed:", error?.code || error); return ""; }
   };
   const provider = new GoogleAuthProvider();
 
@@ -5138,6 +5152,17 @@ const firebaseConfig = {
   }
   // Preserve referral attribution across refreshes and the login/signup screen.
   try{const incomingRef=new URLSearchParams(location.search).get("ref");if(incomingRef&&/^[A-Za-z0-9_-]{10,128}$/.test(incomingRef)){sessionStorage.setItem("de_pending_referral_uid",incomingRef);localStorage.setItem("de_pending_referral_uid",incomingRef);}}catch(_){}
+  window.__deRefreshAuthReferralBanner = async function(){
+    const box=document.getElementById("deAuthReferralInvite"), nameEl=document.getElementById("deAuthReferralName");
+    if(!box || !nameEl) return;
+    let inviterUid="";
+    try{inviterUid=new URLSearchParams(location.search).get("ref")||sessionStorage.getItem("de_pending_referral_uid")||localStorage.getItem("de_pending_referral_uid")||"";}catch(_){}
+    if(!inviterUid || !/^[A-Za-z0-9_-]{10,128}$/.test(inviterUid) || (auth.currentUser && auth.currentUser.uid===inviterUid)){box.hidden=true;return;}
+    box.hidden=false; nameEl.textContent="Loading…";
+    const inviterName=await window.__deGetReferralProfileName(inviterUid);
+    nameEl.textContent=inviterName||"Diploma Engineers Student";
+  };
+  window.__deRefreshAuthReferralBanner();
 
   let isRegister = false;
   let isEditingProfile = false;
@@ -6316,6 +6341,19 @@ window.addEventListener('DOMContentLoaded', () => {
         await syncOwnReferralPublicProfile(user,currentUserData||{});
         const refSnap=await get(ref(db,"referrals/"+user.uid));
         if(refSnap.exists())referrals=refSnap.val()||{};
+        // Recover older successful referrals that have referredBy saved on the new user's profile,
+        // even if the separate referrals/{referrer}/{newUser} record was not written at signup.
+        try{
+          const allUsersSnap=await get(ref(db,"users"));
+          if(allUsersSnap.exists()){
+            const allUsers=allUsersSnap.val()||{};
+            Object.entries(allUsers).forEach(([joinedUid,profile])=>{
+              if(profile && String(profile.referredBy||"")===user.uid && !referrals[joinedUid]){
+                referrals[joinedUid]={uid:joinedUid,name:profile.name||profile.displayName||"Diploma Engineers User",email:profile.email||"",createdAt:Number(profile.firstLoginAt||profile.createdAt||profile.lastLoginAt)||0,source:"invite-link",rewardCoins:50,rewardStatus:"pending"};
+              }
+            });
+          }
+        }catch(recoveryError){console.warn("Could not recover older referral profiles:",recoveryError?.code||recoveryError);}
         const userSnap=await get(ref(db,"users/"+user.uid));
         if(userSnap.exists())totalCoins=Number(userSnap.val()?.coins)||0;
       }catch(e){console.warn("[Diploma Engineers] Could not load reward data:",e);}
@@ -15057,6 +15095,7 @@ window.drawerNavigate=function(page){
   }
   function openLogin(){
     const auth=document.getElementById('authPage');
+    if(typeof window.__deRefreshAuthReferralBanner==='function') window.__deRefreshAuthReferralBanner();
     // Hide the onboarding with both the hidden attribute and an important
     // inline display rule so later responsive CSS cannot keep it over auth.
     root.hidden=true;

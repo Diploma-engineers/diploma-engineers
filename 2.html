@@ -5123,17 +5123,24 @@ const firebaseConfig = {
   // Public profile-name lookup used only to personalize the referral onboarding screen.
   window.__deGetReferralProfileName = async function(uid){
     if(!uid || !/^[A-Za-z0-9_-]{10,128}$/.test(String(uid))) return "";
-    try{
-      const paths = ["users/" + String(uid), "studentProfiles/" + String(uid), "students/" + String(uid)];
+    const cleanUid = String(uid);
+    // Referral links may have been created by accounts in either of the two
+    // Diploma Engineers Firebase projects. Search both databases and common
+    // public student profile nodes before showing the generic referral label.
+    const databases = [db, newsDb];
+    const paths = ["users/"+cleanUid, "studentProfiles/"+cleanUid, "students/"+cleanUid, "profiles/"+cleanUid];
+    for (const database of databases) {
       for (const path of paths) {
-        const snap = await get(ref(db, path));
-        if (!snap.exists()) continue;
-        const data = snap.val() || {};
-        const name = String(data.name || data.fullName || data.displayName || data.profileName || "").trim();
-        if (name) return name;
+        try {
+          const snap = await get(ref(database, path));
+          if (!snap.exists()) continue;
+          const data = snap.val() || {};
+          const name = String(data.name || data.fullName || data.displayName || data.profileName || data.username || "").trim();
+          if (name) return name;
+        } catch(error) { console.warn("Referral name lookup skipped:", path, error?.code || error); }
       }
-      return "";
-    }catch(error){ console.warn("Referral profile name could not be loaded:", error); return ""; }
+    }
+    return "";
   };
   const provider = new GoogleAuthProvider();
 
@@ -5743,13 +5750,27 @@ window.addEventListener('DOMContentLoaded', () => {
           firstLoginAt: Date.now(), lastLoginAt: Date.now(), lastLoginMethod: "email-registration", loginCount: 1
         });
         try {
-          const referrerUid = new URLSearchParams(window.location.search).get("ref");
+          const referrerUid = new URLSearchParams(window.location.search).get("ref") || (()=>{try{return sessionStorage.getItem("de_pending_referral_uid")||localStorage.getItem("de_pending_referral_uid")}catch(e){return ""}})();
           if (referrerUid && referrerUid !== cred.user.uid && /^[A-Za-z0-9_-]{10,128}$/.test(referrerUid)) {
             const referralData = { uid: cred.user.uid, name, email, createdAt: Date.now(), source: "invite-link", rewardCoins: 50 };
             await set(ref(db, "referrals/" + referrerUid + "/" + cred.user.uid), referralData);
             await update(ref(db, "users/" + cred.user.uid), { referredBy: referrerUid });
-            const referralAward = await runTransaction(ref(db, "referralCoinAwards/" + referrerUid + "/" + cred.user.uid), current => current || { uid: cred.user.uid, coins: 50, createdAt: Date.now(), source: "successful_referral" });
-            if (referralAward.committed) await runTransaction(ref(db, "users/" + referrerUid + "/coins"), current => (Number(current) || 0) + 50);
+            // Award exactly once, atomically with the inviter's coin balance.
+            // Keeping the award marker inside the same user transaction avoids
+            // a marker being saved without the corresponding +50 coin credit.
+            const inviterRef = ref(db, "users/" + referrerUid);
+            const awardTime = Date.now();
+            const inviterAward = await runTransaction(inviterRef, current => {
+              if (!current || typeof current !== "object") return;
+              const awards = current.referralAwards && typeof current.referralAwards === "object" ? current.referralAwards : {};
+              if (awards[cred.user.uid]) return;
+              return { ...current, coins: (Number(current.coins) || 0) + 50,
+                referralAwards: { ...awards, [cred.user.uid]: { uid: cred.user.uid, coins: 50, createdAt: awardTime, source: "successful_referral" } } };
+            });
+            if (inviterAward.committed) {
+              await set(ref(db, "referralCoinAwards/" + referrerUid + "/" + cred.user.uid), { uid: cred.user.uid, coins: 50, createdAt: awardTime, source: "successful_referral" });
+            }
+            try{sessionStorage.removeItem("de_pending_referral_uid");localStorage.removeItem("de_pending_referral_uid")}catch(e){}
           }
         } catch (referralError) {
           console.warn("[Diploma Engineers] Referral attribution could not be saved:", referralError);
@@ -5839,6 +5860,9 @@ window.addEventListener('DOMContentLoaded', () => {
     }
     try {
       if (user) {
+        // A restored/created account goes straight to Home after the startup loader.
+        const onboarding = document.getElementById("deOnboarding");
+        if (onboarding) { onboarding.hidden = true; onboarding.setAttribute("aria-hidden", "true"); onboarding.style.setProperty("display", "none", "important"); }
         document.body.classList.add("de-authenticated");
         document.body.classList.remove("de-auth-pending");
         // Always create a usable profile immediately from Firebase Auth.
@@ -5904,6 +5928,9 @@ window.addEventListener('DOMContentLoaded', () => {
         loadStreak(user.uid);
         startCoinUsageTracker(user.uid);
       } else {
+        // No Firebase account/session: always return to the first onboarding slide.
+        const onboarding = document.getElementById("deOnboarding");
+        if (onboarding) { onboarding.hidden = false; onboarding.removeAttribute("aria-hidden"); onboarding.style.removeProperty("display"); if (typeof window.__deResetOnboarding === "function") window.__deResetOnboarding(); }
         document.body.classList.remove("de-authenticated");
         document.body.classList.remove("de-auth-pending");
         if (userProfileListener) {
@@ -6233,10 +6260,15 @@ window.addEventListener('DOMContentLoaded', () => {
     }
   };
 
+  // Personal referral URL format: /app.html?ref=FIREBASE_AUTH_UID
+  // Every logged-in student gets their own UID in the link; never use a fixed sample UID.
   function getPersonalInviteUrl() {
     const user = auth.currentUser;
-    return user ? `https://diplomaengineers.vercel.app/app.html?ref=${encodeURIComponent(user.uid)}` : "https://diplomaengineers.vercel.app/app.html";
+    const base = "https://diplomaengineers.vercel.app/app.html";
+    if (!user || !user.uid) return base;
+    return `${base}?ref=${encodeURIComponent(user.uid)}`;
   }
+  window.getPersonalInviteUrl = getPersonalInviteUrl;
   window.copyInviteLink = async function() {
     const user = auth.currentUser;
     if (!user) { alert("Please login first."); return; }
@@ -6265,7 +6297,7 @@ window.addEventListener('DOMContentLoaded', () => {
   window.shareReferralLink = window.shareInviteStatus;
   window.loadInviteRewards = async function() {
     const user=auth.currentUser, link=document.getElementById("deInviteUrl");
-    if(link)link.value=user?getPersonalInviteUrl():"https://diplomaengineers.vercel.app/app.html";
+    if(link) link.value = user && user.uid ? `${"https://diplomaengineers.vercel.app/app.html"}?ref=${encodeURIComponent(user.uid)}` : "https://diplomaengineers.vercel.app/app.html";
     // Sequential coin targets: Level 1 = 2,000; Level 2 = 4,000; Level 3 = 8,000; then double each level.
     const levels=Array.from({length:50},(_,i)=>2000*Math.pow(2,i));
     const levelList=document.getElementById("deInviteLevelList");
@@ -14999,7 +15031,8 @@ window.drawerNavigate=function(page){
   // localStorage flag so the promotional slides reliably appear before login.
   try{localStorage.removeItem('de_promotional_onboarding_seen_v1')}catch(e){}
   // Read the inviter UID from the existing app referral URL: ?ref=FIREBASE_UID.
-  const referralUid = new URLSearchParams(window.location.search).get('ref');
+  const referralUid = new URLSearchParams(window.location.search).get('ref') || (()=>{try{return sessionStorage.getItem('de_pending_referral_uid')||localStorage.getItem('de_pending_referral_uid')}catch(e){return ''}})();
+  if(referralUid && /^[A-Za-z0-9_-]{10,128}$/.test(referralUid)){try{sessionStorage.setItem('de_pending_referral_uid',referralUid);localStorage.setItem('de_pending_referral_uid',referralUid)}catch(e){}}
   const referralNameEl = document.getElementById('deReferralProfile');
   if(referralUid && /^[A-Za-z0-9_-]{10,128}$/.test(referralUid) && referralNameEl){
     referralNameEl.hidden = false;
@@ -15021,10 +15054,21 @@ window.drawerNavigate=function(page){
   }
   function openLogin(){
     try{sessionStorage.setItem(storageKey,'1')}catch(e){}
-    root.style.display='none';
-    root.setAttribute('aria-hidden','true');
     const auth=document.getElementById('authPage');
-    if(auth&&!document.body.classList.contains('de-authenticated'))auth.style.display='flex';
+    // Hide the onboarding with both the hidden attribute and an important
+    // inline display rule so later responsive CSS cannot keep it over auth.
+    root.hidden=true;
+    root.setAttribute('aria-hidden','true');
+    root.style.setProperty('display','none','important');
+    if(auth && !document.body.classList.contains('de-authenticated')){
+      auth.hidden=false;
+      auth.style.setProperty('display','flex','important');
+      auth.style.setProperty('visibility','visible','important');
+      auth.style.setProperty('opacity','1','important');
+      auth.setAttribute('aria-hidden','false');
+      // Make sure the login form is brought into view on mobile and desktop.
+      try{auth.scrollIntoView({block:'start',behavior:'instant'})}catch(e){}
+    }
   }
   function show(index,direction){
     const old=current;
@@ -15043,7 +15087,15 @@ window.drawerNavigate=function(page){
     if(old!==current){root.style.background=['#eaf2ff','#e9fbf0','#fff3e6'][current]}
   }
   function advance(){if(current<2)show(current+1,1);else openLogin()}
-  next.addEventListener('click',advance);
+  // Bind in capture phase as a safety net for mobile taps and later DOM/CSS overlays.
+  window.__deAdvanceOnboarding = advance;
+  document.addEventListener('click',function(e){
+    const btn=e.target && e.target.closest ? e.target.closest('#deNext') : null;
+    if(!btn)return;
+    e.preventDefault();e.stopPropagation();
+    if(window.__deOnboardingTapLock)return;
+    window.__deOnboardingTapLock=true;advance();setTimeout(()=>window.__deOnboardingTapLock=false,420);
+  },true);
   skip.addEventListener('click',openLogin);
   dots.forEach((dot,i)=>dot.addEventListener('click',()=>show(i,i<current?-1:1)));
   root.addEventListener('touchstart',e=>{if(!e.touches||!e.touches[0])return;startX=e.touches[0].clientX;startY=e.touches[0].clientY;dragging=true},{passive:true});
@@ -15072,6 +15124,7 @@ window.drawerNavigate=function(page){
   });
   observer.observe(document.body,{attributes:true,attributeFilter:['class']});
   show(0,1);
+  window.__deResetOnboarding = function(){ current=0; show(0,1); };
 })();
 </script>
 
@@ -15163,3 +15216,8 @@ window.drawerNavigate=function(page){
 </style>
 \n</body>
 </html>
+
+<style id="de-onboarding-next-click-fix">
+#deOnboarding .de-onboard-footer{position:relative!important;z-index:1000004!important}
+#deOnboarding #deNext{position:relative!important;z-index:1000005!important;pointer-events:auto!important;touch-action:manipulation!important;cursor:pointer!important}
+</style>

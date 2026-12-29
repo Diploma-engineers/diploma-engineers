@@ -15023,10 +15023,21 @@ window.drawerNavigate=function(page){
   }
   function openLogin(){
     try{sessionStorage.setItem(storageKey,'1')}catch(e){}
-    root.style.display='none';
-    root.setAttribute('aria-hidden','true');
     const auth=document.getElementById('authPage');
-    if(auth&&!document.body.classList.contains('de-authenticated'))auth.style.display='flex';
+    // Hide the onboarding with both the hidden attribute and an important
+    // inline display rule so later responsive CSS cannot keep it over auth.
+    root.hidden=true;
+    root.setAttribute('aria-hidden','true');
+    root.style.setProperty('display','none','important');
+    if(auth && !document.body.classList.contains('de-authenticated')){
+      auth.hidden=false;
+      auth.style.setProperty('display','flex','important');
+      auth.style.setProperty('visibility','visible','important');
+      auth.style.setProperty('opacity','1','important');
+      auth.setAttribute('aria-hidden','false');
+      // Make sure the login form is brought into view on mobile and desktop.
+      try{auth.scrollIntoView({block:'start',behavior:'instant'})}catch(e){}
+    }
   }
   function show(index,direction){
     const old=current;

@@ -1,3 +1,4 @@
+/* Embedded: js/app/app-script-030.js */
 (function(){
   // Route the app's one shared back arrow into Course Content's own back stack.
   document.addEventListener('click',function(e){

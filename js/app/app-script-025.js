@@ -1,3 +1,4 @@
+/* Embedded: js/app/app-script-025.js */
 (function(){
  const sync=()=>{
   const coins=document.getElementById('navCoinCount')?.textContent?.trim();

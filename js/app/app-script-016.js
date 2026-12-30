@@ -1,3 +1,4 @@
+/* Embedded: js/app/app-script-016.js */
 (function(){
  const root=document.getElementById('deFirebaseCourseDetail');if(!root)return;
  let activeId='',previousOverflow='';

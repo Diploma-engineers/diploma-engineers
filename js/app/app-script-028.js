@@ -1,3 +1,4 @@
+/* Embedded: js/app/app-script-028.js */
 (function(){
   if(window.__deExploreClickIsolationFix)return;
   window.__deExploreClickIsolationFix=true;

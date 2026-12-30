@@ -1,3 +1,4 @@
+/* Embedded: js/app/app-script-029.js */
 (function(){
   function bind(){
     var sharedBack=document.getElementById('headerBackBtn');

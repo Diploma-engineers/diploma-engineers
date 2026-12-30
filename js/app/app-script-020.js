@@ -1,3 +1,4 @@
+/* Embedded: js/app/app-script-020.js */
 (function(){
  setInterval(function(){
    var b=document.getElementById('deCRValidityBanner');if(!b||!b.isConnected)return;

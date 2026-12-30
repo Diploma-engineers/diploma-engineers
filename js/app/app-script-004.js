@@ -1,3 +1,4 @@
+/* Embedded: js/app/app-script-004.js */
 (function(){
   let activeCourseFilter = 'all';
   window.__deBranchQuickFilter = '';

@@ -1,3 +1,4 @@
+/* Embedded: js/app/app-script-024.js */
 (function(){
  'use strict';
  const $=id=>document.getElementById(id);

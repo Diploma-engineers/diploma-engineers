@@ -1,3 +1,4 @@
+/* Embedded: js/app/app-script-017.js */
 (function(){
   function boot(){
     const root=document.getElementById('deFirebaseCourseDetail');

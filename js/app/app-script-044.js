@@ -1,3 +1,4 @@
+/* Embedded: js/app/app-script-044.js */
 window.deShareArticle=async function(article){
   const title=String(article.title||'Diploma Engineers');
   const url=String(article.url||location.href);

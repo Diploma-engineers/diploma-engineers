@@ -1,3 +1,4 @@
+/* Embedded: js/app/app-script-045.js */
 (function(){
   'use strict';
   const normalize = value => String(value || '').replace(/\s+/g,' ').trim().toLowerCase();

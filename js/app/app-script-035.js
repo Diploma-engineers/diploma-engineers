@@ -1,3 +1,4 @@
+/* Embedded: js/app/app-script-035.js */
 (function(){
  const branchNames={civil:'Civil Engineering',computer:'Computer Science',electrical:'Electrical Engineering',electronics:'Electronics Engineering',mechanical:'Mechanical Engineering',it:'Information Technology',agricultural:'Agriculture Engineering'};
  const pageIds={courses:'coursePage',questions:'importantQuestionsPage',tests:'testSeriesPage'};

@@ -1,3 +1,4 @@
+/* Embedded: js/app/app-script-046.js */
 (function(){
   const root=document.getElementById('deOnboarding');
   if(!root)return;

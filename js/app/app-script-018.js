@@ -1,3 +1,4 @@
+/* Embedded: js/app/app-script-018.js */
 (function(){
  const box=document.getElementById('deQrInlinePreview'); if(!box)return;
  const preview=box.querySelector('img'); const close=()=>{box.classList.remove('is-open');box.setAttribute('aria-hidden','true');preview.removeAttribute('src');};

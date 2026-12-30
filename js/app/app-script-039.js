@@ -1,3 +1,4 @@
+/* Embedded: js/app/app-script-039.js */
 (function(){
   // If Firebase cannot initialize (offline, blocked CDN, or config error),
   // do not leave the user trapped on an endless loader.

@@ -1,3 +1,4 @@
+/* Embedded: js/app/app-script-032.js */
 (function(){
  'use strict';
  if(window.__deExploreCommonHeaderIconsRepairV1)return;

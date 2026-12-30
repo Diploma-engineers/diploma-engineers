@@ -1,3 +1,4 @@
+/* Embedded: js/app/app-script-019.js */
 (function(){
   function hideLoader(){
     var loader=document.getElementById('page-loader');

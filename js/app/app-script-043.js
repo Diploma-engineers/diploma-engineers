@@ -1,3 +1,4 @@
+/* Embedded: js/app/app-script-043.js */
 (function(){
  const moved=new Map();
  const labels={1:'1st Semester',2:'2nd Semester'};

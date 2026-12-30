@@ -1,3 +1,4 @@
+/* Embedded: js/app/app-script-009.js */
 /* Open the test runner inside this same app.html file. */
 window.__pendingTestId = "";
 window.openEmbeddedTest = function(testId){

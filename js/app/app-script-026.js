@@ -1,3 +1,4 @@
+/* Embedded: js/app/app-script-026.js */
 (function(){
  'use strict';
  if(window.__deMobileBackFinalV9)return;

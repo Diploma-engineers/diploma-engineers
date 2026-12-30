@@ -1,3 +1,4 @@
+/* Embedded: js/app/app-script-002.js */
 (function(){
   const blockedKeys = new Set(['c','u','s','p','a']);
   const isEditable = el => el && /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName);

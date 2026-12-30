@@ -1,3 +1,4 @@
+/* Embedded: js/app/app-script-042.js */
 (function(){
  'use strict';
  if(window.__deShareableRoutesV1)return;

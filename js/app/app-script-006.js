@@ -1,3 +1,4 @@
+/* Embedded: js/app/app-script-006.js */
 (function(){
   function initHomeBannerSlider(){
     const slider=document.getElementById('homeBannerSlider');

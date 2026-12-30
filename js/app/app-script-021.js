@@ -1,3 +1,4 @@
+/* Embedded: js/app/app-script-021.js */
 (function(){
  const $=id=>document.getElementById(id);
  let previousPageId='', wasOpen=false;

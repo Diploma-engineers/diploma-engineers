@@ -1,3 +1,4 @@
+/* Embedded: js/app/app-script-003.js */
 import {getDatabase,ref,get,push,set,update,onValue} from "https://www.gstatic.com/firebasejs/10.8.0/firebase-database.js";
 import {getAuth,onAuthStateChanged} from "https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js";
 import {getApps} from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";

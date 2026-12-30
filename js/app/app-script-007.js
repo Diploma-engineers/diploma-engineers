@@ -1,3 +1,4 @@
+/* Embedded: js/app/app-script-007.js */
 /* =========================================================
    QR PAYMENT MODAL: KEEP USER ON CURRENT COURSE PAGE
    Opening QR adds a temporary history state. Browser/Android

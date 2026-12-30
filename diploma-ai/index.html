@@ -145,6 +145,44 @@ html { scroll-behavior: smooth; }
   *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; transition-duration: .01ms !important; }
 }
 
+
+/* Mobile app layout fixes: dynamic viewport, keyboard-safe composer and independent chat scrolling */
+html,body{width:100%;height:100%;min-height:100%;margin:0;overflow:hidden;overscroll-behavior:none}
+body{-webkit-text-size-adjust:100%;}
+.app-shell{height:100vh;height:100dvh;min-height:0;overflow:hidden}
+.main-panel{height:100%;min-height:0;overflow:hidden}
+.chat-stage{min-height:0;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;scroll-padding-bottom:20px}
+.composer-wrap{flex:0 0 auto;padding-bottom:max(13px,env(safe-area-inset-bottom))}
+.history-list{-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
+.message-text,.message-text *{max-width:100%;}
+.message-text pre{max-width:100%;white-space:pre;overflow-x:auto;-webkit-overflow-scrolling:touch}
+button,a{-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+@media(max-width:760px){
+  .app-shell{height:var(--app-height,100dvh);height:var(--app-height,100vh);}
+  .main-panel{width:100%;height:100%;min-height:0;display:flex;flex-direction:column}
+  .topbar{flex:0 0 58px;height:58px;min-height:58px;padding-left:max(12px,env(safe-area-inset-left));padding-right:max(12px,env(safe-area-inset-right));gap:8px}
+  .model-pill{max-width:48vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:9px;padding:7px 9px}
+  .chat-stage{width:100%;flex:1 1 0%;min-height:0;padding:16px 14px 8px;overscroll-behavior-y:contain}
+  .welcome{margin:auto 0;padding:12px 0 20px}
+  .welcome h1{font-size:clamp(36px,11vw,48px);line-height:1.08;letter-spacing:-1.8px}
+  .welcome-sub{margin-bottom:20px;line-height:1.5}
+  .suggestion-grid{grid-template-columns:1fr;gap:8px}
+  .suggestion{min-height:58px;padding:10px 11px}
+  .messages{gap:19px;padding:8px 0 22px}
+  .message{gap:9px}
+  .avatar{width:29px;height:29px;flex-basis:29px}
+  .message-text{font-size:14px;line-height:1.65;min-width:0;word-break:break-word}
+  .composer-wrap{width:100%;padding:8px 10px max(10px,env(safe-area-inset-bottom));background:rgba(255,255,255,.96);}
+  .composer{border-radius:16px;padding:10px 10px 8px;box-shadow:0 5px 22px rgba(25,45,75,.08)}
+  .composer textarea{font-size:16px;line-height:1.45;max-height:120px;min-height:25px;padding:3px 4px 8px}
+  .send-btn{width:40px;height:40px;flex:0 0 40px}
+  .tool-hint{font-size:9px}
+  .disclaimer{font-size:9px;line-height:1.35;margin-top:6px}
+  .toast{bottom:calc(12px + env(safe-area-inset-bottom));max-width:calc(100vw - 30px);text-align:center}
+  .sidebar{height:100%;height:100dvh;padding-top:max(18px,env(safe-area-inset-top));padding-bottom:max(14px,env(safe-area-inset-bottom));}
+}
+@media(max-width:380px){.mobile-brand{font-size:12px;margin-left:7px}.model-pill{max-width:43vw}.chat-stage{padding-left:11px;padding-right:11px}.composer-wrap{padding-left:8px;padding-right:8px}}
+
 </style>
 </head>
 <body>
@@ -170,7 +208,6 @@ html { scroll-behavior: smooth; }
       <header class="topbar">
         <button class="icon-btn menu-btn" id="openSidebar" aria-label="Open menu">☰</button>
         <div class="mobile-brand"><img class="de-logo mobile-logo" src="https://anubhavfinance.wordpress.com/wp-content/uploads/2026/02/cropped-1000261069-1.png" alt="Diploma Engineers Logo"><strong>Diploma AI</strong></div>
-        <div class="model-pill"><span class="status-dot"></span> Diploma Engineers · Study Assistant <span class="chevron">⌄</span></div>
         <a class="top-site-link" href="https://diplomaengineers.vercel.app/">Diploma Engineers ↗</a>
       </header>
       <section class="chat-stage" id="chatStage">
@@ -190,7 +227,7 @@ html { scroll-behavior: smooth; }
       </section>
       <footer class="composer-wrap">
         <form class="composer" id="chatForm">
-          <textarea id="messageInput" rows="1" maxlength="12000" placeholder="Ask Diploma AI anything..." aria-label="Message Diploma AI"></textarea>
+          <textarea id="messageInput" rows="1" maxlength="12000" placeholder="Ask Diploma AI anything..." aria-label="Message Diploma AI" enterkeyhint="send" autocapitalize="sentences" spellcheck="true"></textarea>
           <div class="composer-bottom"><div class="composer-tools"><span class="tool-hint">↵ Enter to send · Shift + Enter for new line</span></div><button class="send-btn" id="sendBtn" type="submit" aria-label="Send message"><span>↑</span></button></div>
         </form>
         <div class="disclaimer">Diploma AI can make mistakes. Verify important academic answers with your textbooks and faculty.</div>
@@ -204,7 +241,19 @@ html { scroll-behavior: smooth; }
   const form = $('#chatForm'), input = $('#messageInput'), sendBtn = $('#sendBtn');
   const messagesEl = $('#messages'), welcome = $('#welcome'), historyList = $('#historyList');
   const chatStage = $('.chat-stage');
-  function scrollToLatest(){ requestAnimationFrame(()=>{ if(chatStage) chatStage.scrollTo({top:chatStage.scrollHeight,behavior:'smooth'}); }); }
+  // Keep the chat viewport correctly sized when the mobile keyboard opens/closes.
+  function updateAppHeight(){
+    const vv=window.visualViewport;
+    const h=vv&&vv.height?vv.height:window.innerHeight;
+    document.documentElement.style.setProperty('--app-height',h+'px');
+  }
+  updateAppHeight();
+  window.addEventListener('resize',updateAppHeight,{passive:true});
+  if(window.visualViewport){
+    window.visualViewport.addEventListener('resize',updateAppHeight,{passive:true});
+    window.visualViewport.addEventListener('scroll',updateAppHeight,{passive:true});
+  }
+  function scrollToLatest(){ requestAnimationFrame(()=>{ if(chatStage) chatStage.scrollTo({top:chatStage.scrollHeight,behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'}); }); }
   const STORAGE_KEY = 'diploma_ai_chats_v1';
   let chats = loadChats(), activeId = null, busy = false;
   const makeId = () => 'chat_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7);
@@ -255,7 +304,7 @@ html { scroll-behavior: smooth; }
   async function send(text){text=(text||'').trim();if(!text||busy)return;busy=true;sendBtn.disabled=true;input.value='';resizeInput();const chat=getActive();if(!chat.messages.length)chat.title=text.length>34?text.slice(0,34)+'…':text;chat.messages.push({role:'user',text});welcome.hidden=true;appendMessage('user',text);renderHistory();save();const typing=showTyping();
     try{const response=await fetch('/api/ai-chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({message:text,previousInteractionId:chat.interactionId})});const data=await response.json().catch(()=>({}));if(!response.ok)throw new Error(data.error||'AI request failed.');if(!data.answer)throw new Error('AI returned an empty answer.');chat.interactionId=data.interactionId||chat.interactionId;chat.messages.push({role:'assistant',text:data.answer});typing.remove();appendMessage('assistant',data.answer);chat.updatedAt=Date.now();chats.sort((a,b)=>b.updatedAt-a.updatedAt);save();renderHistory();
     }catch(err){typing.remove();const msg=err.message||'Something went wrong.';appendMessage('assistant','**Sorry, I could not complete that request.**\n\n'+msg+'\n\nPlease check your internet connection and try again.');toast(msg);}
-    finally{busy=false;sendBtn.disabled=false;input.focus();scrollToLatest();}
+    finally{busy=false;sendBtn.disabled=false;if(!window.matchMedia('(max-width: 760px)').matches)input.focus();scrollToLatest();}
   }
   async function copyText(text){try{await navigator.clipboard.writeText(text);toast('Answer copied.');}catch{toast('Could not copy automatically.');}}
   function resizeInput(){input.style.height='auto';input.style.height=Math.min(input.scrollHeight,170)+'px';}

@@ -1,6 +1,6 @@
 // Diploma AI — Gemini backend for Vercel (Node.js serverless function)
 // Set GEMINI_API_KEY in Vercel Environment Variables. Never expose it in frontend code.
-const MODEL = process.env.GEMINI_MODEL || 'gemini-3.8-flash';
+const MODEL = process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite';
 
 module.exports = async function handler(req, res) {
   res.setHeader('Cache-Control', 'no-store');
